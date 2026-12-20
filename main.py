@@ -5,7 +5,8 @@ import os
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy import create_engine, URL
+from sqlalchemy import create_engine, text
+from storage import database_url
 from auth import router
 from models import Base
 from operations import router as operations_router
@@ -16,17 +17,22 @@ folder = Path(__file__).resolve().parent
 
 @asynccontextmanager
 async def lifespan(app):
-    url = URL.create("sqlite", database=str(folder / "warehouse.db"))
-    engine = create_engine(url, hide_parameters=True)
+    url = database_url(folder)
+    engine = create_engine(url, hide_parameters=True, pool_pre_ping=True)
     try:
-        Base.metadata.create_all(engine)
+        if engine.dialect.name == "sqlite":
+            Base.metadata.create_all(engine)
+        else:
+            with engine.connect() as conn:
+                if conn.scalar(text("SELECT version_num FROM alembic_version")) != "wp001":
+                    raise RuntimeError("Warehouse schema upgrade needed")
         app.state.engine = engine
         yield
     finally:
         engine.dispose()
 
 
-app = FastAPI(title="WarehousePilot", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="WarehousePilot", version="0.4.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(warehouse_router)
 app.include_router(operations_router)
@@ -51,7 +57,9 @@ async def protect(request: Request, call_next):
 
 @app.get("/health", include_in_schema=False)
 def health():
-    return {"status": "ok" if app.state.engine is not None else "setup"}
+    with app.state.engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+        return {"status": "ok", "database": conn.dialect.name}
 
 
 @app.exception_handler(RequestValidationError)
@@ -60,4 +68,5 @@ async def validation(request, exc):
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=8020)
+
 

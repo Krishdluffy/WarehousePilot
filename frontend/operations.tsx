@@ -62,7 +62,7 @@ export function Operations(){
     </select>}
     <form onSubmit={submit('')}><input name="name" required maxLength={80} placeholder="New warehouse name"/><button>Create warehouse</button></form>
     </div>
-    <p>Saved to your local account. Demo playback never changes these records.</p>
+    <p>Saved to your warehouse account. Demo playback never changes these records.</p>
    </section>
    {(sites.isError||records.isError)&&<button onClick={()=>{sites.refetch();if(id)records.refetch()}}>Could not load records. Retry</button>}
    {(sites.isLoading||records.isLoading)&&<p>Loading records…</p>}
@@ -100,3 +100,4 @@ export function Operations(){
   </fieldset>
  </div>
 }
+

@@ -6,7 +6,7 @@ A warehouse operations simulator in development. This first milestone includes F
 
 Use Python 3.11 or 3.12 in a virtual environment. Install dependencies with `python -m pip install -r requirements.txt` and run `python main.py`. Open http://127.0.0.1:8020 and create a local account. The original Windows workspace also supports Start.cmd.
 
-Accounts persist in the ignored warehouse.db SQLite file. The default signing key changes on restart. No Neon or Gemini credentials are needed. The API reference is at /docs.
+This workstation uses Neon. Fresh checkouts default to SQLite without a configured URL. The default signing key changes on restart. No Neon or Gemini credentials are needed. The API reference is at /docs.
 
 ## Development
 
@@ -18,7 +18,7 @@ The prior application is preserved on backup/freightpilot. This branch replaces 
 
 ## Saved operations
 
-Choose Saved operations in the dashboard. Create a warehouse, add a product and receive units before reserving a single-product order. Register robots and set each status independently. These records persist in the local SQLite database per account. The scripted shift and its sample data remain independent.
+Choose Saved operations in the dashboard. Create a warehouse, add a product and receive units before reserving a single-product order. Register robots and set each status independently. These records persist in the configured database per account. The scripted shift and its sample data remain independent.
 
 Sign in first. The interactive API reference at /docs uses the session cookie. Start with GET or POST /api/v1/warehouses. Under /api/v1/warehouses/{warehouse_id} the following routes are available.
 
@@ -34,3 +34,8 @@ Sign in first. The interactive API reference at /docs uses the session cookie. S
 | PATCH | /robots/{robot_id} | Set status to idle, charging or maintenance |
 
 A conflict returns HTTP 409 for insufficient stock, duplicate codes or closed orders. Receipt and reservation requests create separate changes each time. Check current records before retrying after a lost connection.
+
+
+## Neon
+
+The original Windows workspace reads a Windows-user-encrypted warehouse.neon credential outside Git. Other installations can set WAREHOUSE_DATABASE_URL for the restricted runtime role. The database name must be warehousepilot. Run python migrate.py with WAREHOUSE_MIGRATION_URL set only for the migration process to apply Alembic revisions. Grant the runtime role SELECT on alembic_version, SELECT/INSERT/UPDATE on application tables and USAGE on their sequences. GET /health checks connectivity and reports postgresql or sqlite. The original warehouse.db remains a point-in-time backup. It does not receive subsequent cloud updates.
