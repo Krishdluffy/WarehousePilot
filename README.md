@@ -45,3 +45,9 @@ The original Windows workspace reads a Windows-user-encrypted warehouse.neon cre
 Each creator administers their own warehouse. In Saved operations, verify the other person's account ID and email directly before granting access. Email ownership is not verified. Viewers read stock, orders and robots. Operators also receive stock, process orders and change robot status. Managers also register products and robots. Only the creator can list, grant, change and revoke memberships. Changes apply on subsequent requests. Reload to refresh the dashboard.
 
 Migration wp002 requires SELECT, INSERT, UPDATE and DELETE on memberships for the app role.
+
+## Floor editor
+
+Select a warehouse in Saved operations. Administrators and managers can edit a 4–40 by 4–40 grid, drag objects or tap to move them, resize, zoom, pan, undo and explicitly save. Operators and viewers can inspect it. Save before switching warehouses. Coordinates are zero-based in the API. GET and PUT /api/v1/warehouses/{warehouse_id}/floor use a version field to detect concurrent changes. Only the latest version persists. Shelf and robot labels can match existing records but do not modify inventory or robot state. The sample simulation remains separate.
+
+Migration wp003 requires SELECT, INSERT and UPDATE on floor_plans for the runtime role.

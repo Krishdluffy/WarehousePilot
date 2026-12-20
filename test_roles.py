@@ -24,10 +24,18 @@ class RoleTest(TestCase):
             self.assertEqual(c.get(team).status_code,404)
             c.cookies = owner
             self.assertEqual(c.put(team,json=dict(**target,role='administrator')).status_code,422)
+            floor = site+'/floor'
+            layout = dict(width=8,height=6,version=0,cells=[dict(x=0,y=0,label='A1',kind='Shelf')])
+            self.assertEqual(c.put(floor,json=dict(layout,cells=layout['cells']*2)).status_code,422)
+            self.assertEqual(c.put(floor,json=layout).json()['version'],1)
+            self.assertEqual(c.put(floor,json=layout).status_code,409)
+            layout['version']=1
             for role in ('viewer','operator','manager'):
                 c.cookies = owner
                 self.assertEqual(c.put(team,json=dict(**target,role=role)).status_code,200)
                 c.cookies = peer
+                self.assertEqual(c.get(floor).json(),layout)
+                self.assertEqual(c.put(floor,json=layout).status_code,200 if role=='manager' else 403)
                 self.assertEqual(c.get(root).json()[0]['role'],role)
                 self.assertEqual(c.get(other+'/inventory').status_code,404)
                 self.assertEqual(c.get(site+'/inventory').status_code,200)

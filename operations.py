@@ -270,3 +270,69 @@ def change_state(site: Operate, robot_id: PositiveId, body: RobotState, db: DB):
         raise HTTPException(404, "Robot not found.")
     db.commit()
     return row
+
+
+from sqlalchemy import JSON
+from pydantic import model_validator
+
+
+class FloorPlan(Base):
+    __tablename__ = "floor_plans"
+    warehouse_id: Mapped[int] = mapped_column(ForeignKey("facilities.id"), primary_key=True)
+    version: Mapped[int]
+    layout: Mapped[dict] = mapped_column(JSON)
+
+
+class Placement(Schema):
+    x: int = Field(strict=True, ge=0)
+    y: int = Field(strict=True, ge=0)
+    kind: Literal["Shelf", "Robot", "Charging", "Packing", "Dispatch", "Obstacle"]
+    label: Code
+
+
+class Layout(Schema):
+    width: int = Field(strict=True, ge=4, le=40)
+    height: int = Field(strict=True, ge=4, le=40)
+    version: int = Field(strict=True, ge=0, le=2147483646)
+    cells: list[Placement] = Field(max_length=1600)
+
+    @model_validator(mode="after")
+    def valid(self):
+        positions = set()
+        labels = set()
+        for cell in self.cells:
+            pos = cell.x, cell.y
+            key = cell.kind, cell.label.upper()
+            if cell.x >= self.width or cell.y >= self.height or pos in positions or key in labels:
+                raise ValueError("Invalid placement")
+            positions.add(pos)
+            labels.add(key)
+        return self
+
+
+@router.get("/{warehouse_id}/floor", response_model=Layout)
+def floor(site: Site, db: DB):
+    row = db.get(FloorPlan, site)
+    if row is None:
+        return Layout(width=14, height=9, version=0, cells=[])
+    return Layout(version=row.version, **row.layout)
+
+
+@router.put("/{warehouse_id}/floor", response_model=Layout)
+def store_floor(site: Manage, body: Layout, db: DB):
+    conflict = HTTPException(409, "Layout changed. Reload the saved floor before editing.")
+    values = body.model_dump(exclude={"version"})
+    if body.version == 0:
+        db.add(FloorPlan(warehouse_id=site, version=1, layout=values))
+    else:
+        result = db.execute(update(FloorPlan).where(
+            FloorPlan.warehouse_id == site, FloorPlan.version == body.version
+        ).values(layout=values, version=body.version + 1))
+        if result.rowcount != 1:
+            raise conflict
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise conflict from None
+    return Layout(version=body.version + 1, **values)

@@ -1,3 +1,4 @@
+import {Editor} from './editor'
 import {useState} from 'react'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {request} from './account'
@@ -90,6 +91,7 @@ export function Operations({account,email}:{account:number,email:string}){
     </div>)}
    </section>}
    {records.data&&!records.isError&&<div key={id}>
+    <Editor site={base} editable={manage} shelves={items.map(i=>i.shelf)} robots={bots.map(r=>r.code)}/>
     <section><h2>Products & inventory</h2>
      {manage&&<form onSubmit={submit(base+'/products')}>
       <input name="sku" placeholder="SKU" {...code}/><input name="name" placeholder="Product name" required maxLength={80}/>

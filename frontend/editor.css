@@ -1,0 +1,19 @@
+﻿.editor .palette{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:12px 0}
+.wp .ops .editor button{background:#eff2f8;color:#354465;padding:8px 10px}
+.wp .ops .editor button[aria-pressed=true],.wp .ops .editor .commit{background:#5546cd;color:white}
+.editor button:disabled{opacity:.48;cursor:default}
+.editor label{text-transform:capitalize}
+.editor input{width:140px}
+.editor .canvas{overflow:auto;max-height:60vh;background:#f6f8fc;border:1px solid #dbe1ed;border-radius:10px;margin-bottom:12px}
+.editor .canvas>div{margin:auto}
+.wp .ops .canvas button{display:grid;justify-items:center;align-content:center;gap:1px;border-radius:4px;border:1px solid #e4e9f2;min-width:0;background:white;padding:0;font-size:10px}
+.canvas button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp .ops .canvas .Shelf{background:#d9e2ee}
+.wp .ops .canvas .Robot{background:#ded9ff;color:#4838bb}
+.wp .ops .canvas .Charging{background:#c1f3df;color:#006340}
+.wp .ops .canvas .Obstacle{background:#ffe2c6;color:#963b03}
+.wp .ops .canvas .Packing{background:#ffefac;color:#634704}
+.wp .ops .canvas .Dispatch{background:#bdeaff;color:#035884}
+.wp .ops .canvas button:hover{border-color:#5546cd}
+.panning,.panning button{cursor:grab;touch-action:none}
+

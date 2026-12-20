@@ -72,7 +72,7 @@ function Workspace({account,email,exit}:{account:number,email:string,exit:()=>vo
       <button key={name} onClick={()=>go(p,name==='Open orders'?'Open':name==='Completed'?'Completed':'All')}><span><Icon/>{name}</span><strong>{value}</strong><small>{desc}</small></button>)}</div>}
     <div className={home?'split':''}>
     {(home||page==='Warehouse floor')&&<section>
-      <h2>Warehouse floor {home&&<button aria-label="Expand floor" onClick={()=>go('Warehouse floor')}><Maximize2/></button>}</h2>
+      <h2>Warehouse floor {!home&&<button onClick={()=>go('Saved operations')}>Edit saved floor</button>}{home&&<button aria-label="Expand floor" onClick={()=>go('Warehouse floor')}><Maximize2/></button>}</h2>
       <Floor s={s} selected={selected} pick={pick}/>
     </section>}
     {(home||page==='Robot fleet')&&<section><h2>Robot fleet {home&&<button onClick={()=>go('Robot fleet')}>View all <ArrowUpRight/></button>}</h2>
