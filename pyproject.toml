@@ -1,6 +1,6 @@
 [project]
 name = "warehousepilot"
-version = "0.8.0"
+version = "0.9.0"
 requires-python = ">=3.11,<3.14"
 dependencies = [
   "Faker==40.83.0",
@@ -23,7 +23,7 @@ dependencies = [
 entrypoint = "main:app"
 
 [tool.setuptools]
-py-modules = ["main", "auth", "models", "warehouse", "operations", "storage", "migrate", "samples", "simulation"]
+py-modules = ["main", "auth", "models", "warehouse", "operations", "storage", "migrate", "samples", "simulation", "navigation"]
 
 [tool.uv]
 package = false

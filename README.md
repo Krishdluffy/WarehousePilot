@@ -64,4 +64,11 @@ Saved operations > Load shift reads the saved layout and reserved backlog. Exist
 
 POST /api/v1/warehouses/{warehouse_id}/simulate with {} returns a deterministic timeline and snapshot digest. An optional incidents list contains tick, robot and failed fields. Supply the previous snapshot digest when replaying to detect changes. A failure releases the assignment back into the queue. Rewind preserves the timeline, editing the past replaces later incidents, and reset loads current saved records without incidents. No warehouse writes occur. The browser advances playback and discards it on unmount.
 
-Limits per run are 16 robots, 150 reserved orders, 20 incidents and 1500 seconds. Greedy breadth-first routing avoids occupied cells and may stall on constrained layouts. Twelve seconds without progress ends the run. Rates use simulated time. No packing queue duration, dispatch leg or persistent background worker is modeled.
+Limits per run are 16 robots, 150 reserved orders, 20 incidents and 1500 seconds. Per-step shortest-path routing avoids occupied cells and may stall on constrained layouts. Twelve seconds without progress ends the run. Rates use simulated time. No packing queue duration, dispatch leg or persistent background worker is modeled.
+
+## Navigation
+
+In Saved operations, select A* or Dijkstra before loading a shift. The highlighted line traces the selected robot over the next 12 simulated seconds. Each traversed link costs one. A* uses minimum Manhattan distance to a free target, falling back to a zero heuristic above 16 targets. Compare mode counts settled cells across identical requests on the selected algorithm's trajectory. Repeated visits across requests count separately. This measures search effort, not runtime.
+
+The local Windows workspace uses StartGraph.cmd and the existing local graph credential file outside Git. For other installations configure NEO4J_URI, NEO4J_USER and NEO4J_PASSWORD. Run python navigation.py once with schema and write privileges to seed the 40x40 WPGridV1 grid and WP_STEP links. The app only reads the graph. No customer data is stored in Neo4j. Cloud deployments without Neo4j use an equivalent in-memory grid. The local bundled service falls back visibly when unavailable. Explicitly configured remote Neo4j connections fail closed. Replanning respects current robot occupancy but does not guarantee deadlock-free multi-agent routing.
+

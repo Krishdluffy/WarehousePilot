@@ -1,5 +1,6 @@
 """Deterministic, read-only simulations of saved warehouse backlogs."""
-from collections import deque
+from typing import Literal
+from navigation import network, neighbors, shortest
 from hashlib import sha256
 import json
 
@@ -20,6 +21,8 @@ class Incident(Schema):
 
 
 class Run(Schema):
+    algorithm: Literal["astar", "dijkstra"] = "astar"
+    compare: bool = False
     incidents: list[Incident] = Field(default_factory=list, max_length=20)
     snapshot: str | None = Field(default=None, max_length=64)
 
@@ -54,7 +57,7 @@ def snapshot(site, db):
     return dict(layout=plan.layout, robots=robots, jobs=jobs)
 
 
-def run(source, incidents):
+def run(source, incidents, algorithm="astar", compare=False):
     layout, jobs = source["layout"], source["jobs"]
     robots = [dict(r, pos=tuple(r["pos"])) for r in source["robots"]]
     cells = layout["cells"]
@@ -63,23 +66,26 @@ def run(source, incidents):
     walls = points("Shelf") | points("Obstacle") | points("Dispatch")
     docks, packing = points("Charging"), points("Packing")
     free = {(x,y) for x in range(layout["width"]) for y in range(layout["height"])} - walls
-    def neighbors(p):
-        x,y = p
-        return [(x-1,y),(x+1,y),(x,y-1),(x,y+1)]
-    edges = {p:[n for n in neighbors(p) if n in free] for p in free}
+    edges, graph_source = network(free)
+    visits = {algorithm: 0}
+    if compare:
+        visits = {"astar": 0, "dijkstra": 0}
+    searches = moves = waits = 0
 
     def route(start, goals, occupied):
-        queue = deque([(start, None)])
-        seen = {start}
-        while queue:
-            point, first = queue.popleft()
-            if point in goals:
-                return first or point
-            for n in edges[point]:
-                if n not in seen and n not in occupied:
-                    seen.add(n)
-                    queue.append((n,first or n))
-        return None
+        nonlocal searches, moves, waits
+        searches += 1
+        selected = []
+        for method in visits:
+            path, expanded = shortest(edges, start, goals, occupied, method)
+            visits[method] += expanded
+            if method == algorithm:
+                selected = path
+        if not selected:
+            waits += 1
+            return None
+        moves += 1
+        return selected[1]
 
     targets = [set(neighbors(j["target"])) & free for j in jobs]
     if not all(targets):
@@ -167,7 +173,9 @@ def run(source, incidents):
                 r["battery"] -= 0.5
                 progress = True
         stalled = 0 if progress else stalled+1
-    return dict(frames=frames, events=events, end=end)
+    return dict(frames=frames, events=events, end=end,
+                navigation=dict(source=graph_source, algorithm=algorithm, visits=visits,
+                                searches=searches, moves=moves, waits=waits))
 
 
 @router.post("/{warehouse_id}/simulate")
@@ -177,5 +185,5 @@ def simulate(site: Site, body: Run, db: DB):
     digest = sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()
     if body.snapshot and body.snapshot != digest:
         raise HTTPException(409, "Warehouse changed. Load a new shift to continue.")
-    return dict(**source, snapshot=digest, **run(source, body.incidents))
+    return dict(**source, snapshot=digest, **run(source, body.incidents, body.algorithm, body.compare))
 

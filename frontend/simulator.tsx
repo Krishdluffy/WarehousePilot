@@ -6,11 +6,15 @@ import './simulator.css'
 type Incident={tick:number,robot:string,failed:boolean}
 type Bot=[number,number,number,string,number|null]
 type Shift={
+ navigation:{source:string,algorithm:string,visits:Record<string,number>,searches:number,moves:number,waits:number}
  snapshot:string,layout:{width:number,height:number,cells:{x:number,y:number,label:string,kind:string}[]},
  jobs:{id:number,shelf:string,priority:string}[],robots:{code:string}[],
  frames:[number,number,Bot[]][],events:[number,string][],end:string
 }
 export function Simulator({site}:{site:string}){
+ const [algorithm,method]=useState('astar')
+ const [focus,follow]=useState(0)
+ const [compare,benchmark]=useState(true)
  const [data,show]=useState<Shift>()
  const [events,log]=useState<Incident[]>([])
  const [tick,seek]=useState(0)
@@ -30,16 +34,23 @@ export function Simulator({site}:{site:string}){
   play(false);lock(true);warn('')
   try{
    const r=await request('/api/v1/warehouses'+site+'/simulate',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({incidents:updated,snapshot:event?data?.snapshot:undefined})})
+    body:JSON.stringify({algorithm,compare,incidents:updated,snapshot:event?data?.snapshot:undefined})})
    const body=await r.json()
    if(!r.ok){warn(body.detail);return}
-   show(body);log(updated);seek(event?event.tick:0)
+   show(body);if(!event)follow(0);log(updated);seek(event?event.tick:0)
   }catch{warn('Simulation unavailable. Retry in a moment.')}finally{lock(false)}
  }
  const frame=data?.frames[tick]
  return <section className="sim">
   <h2>Shift simulator <button disabled={busy} onClick={()=>load()}>{busy?'Calculating…':data?'Reset from saved data':'Load shift'}</button></h2>
   <p>Uses the last saved floor and reserved orders. Playback and failures stay in this tab. Saved stock and orders are unchanged.</p>
+  <div className="simbar">
+    <label>Routing <select disabled={busy} aria-label="Routing algorithm" value={algorithm} onChange={e=>{method(e.target.value);play(false);show(undefined);seek(0)}}>
+      <option value="astar">A* (Manhattan)</option><option value="dijkstra">Dijkstra</option>
+    </select></label>
+    <label><input type="checkbox" checked={compare} disabled={busy} onChange={e=>{benchmark(e.target.checked);play(false);show(undefined);seek(0)}}/> Compare both algorithms</label>
+  </div>
+  <p>Changing routing settings clears playback. Load the shift again to apply them.</p>
   {error&&<div role="alert">{error}</div>}
   {data&&frame&&<>
    <div className="simbar">
@@ -51,9 +62,21 @@ export function Simulator({site}:{site:string}){
    </div>
    <input type="range" aria-label="Simulation second" min={0} max={last} value={tick} disabled={busy} onChange={e=>{play(false);seek(+e.target.value)}}/>
    <div className="simstats"><b>{frame[0]} / {data.jobs.length} packed</b><b>{frame[1]} units packed</b><b>{tick?Math.round(frame[0]*3600/tick):0} orders/hour</b></div>
+   <h3>Navigation &middot; {data.navigation.source}</h3>
+   <div className="simstats">
+    {Object.entries(data.navigation.visits).map(([k,v])=><b key={k}>{k==='astar'?'A*':'Dijkstra'} &middot; {v.toLocaleString()} cells examined</b>)}
+   </div>
+   <p>Full shift &middot; {data.navigation.searches.toLocaleString()} route requests &middot; {data.navigation.waits} waits for a clear path. Comparison uses identical requests.</p>
+   <div className="simbar"><label>Highlight route <select aria-label="Highlight route" value={focus} onChange={e=>follow(Number(e.target.value))}>
+    {data.robots.map((r,i)=><option key={r.code} value={i}>{r.code}</option>)}
+   </select></label><small>Next 12 simulated seconds</small></div>
    <div className="simmap"><div style={{aspectRatio:data.layout.width+'/'+data.layout.height,minWidth:data.layout.width*35}}>
+    <svg aria-hidden="true" className="trail" viewBox={'0 0 '+data.layout.width+' '+data.layout.height}>
+     <polyline fill="none" stroke="#5943de" strokeWidth=".14" strokeDasharray=".24 .12" strokeLinejoin="round"
+      points={data.frames.slice(tick,tick+13).map(f=>[f[2][focus][0]+.5,f[2][focus][1]+.5].join(',')).join(' ')}/>
+    </svg>
     {[...data.layout.cells.filter(c=>c.kind!=='Robot'),...frame[2].map(([x,y,,state],i)=>({x,y,kind:state==='maintenance'?'Offline':'Robot',label:data.robots[i].code}))].map((c,i)=>
-     <span key={i} className={c.kind} title={c.kind+' '+c.label} style={{width:100/data.layout.width+'%',height:100/data.layout.height+'%',left:100*c.x/data.layout.width+'%',top:100*c.y/data.layout.height+'%'}}>{c.label}</span>)}
+     <span key={i} className={c.kind+(['Robot','Offline'].includes(c.kind)&&c.label===data.robots[focus].code?' focused':'')} title={c.kind+' '+c.label} style={{width:100/data.layout.width+'%',height:100/data.layout.height+'%',left:100*c.x/data.layout.width+'%',top:100*c.y/data.layout.height+'%'}}>{c.label}</span>)}
    </div></div>
    <p>Violet robots · Red offline · Green charging stations · Amber packing · Blue dispatch</p>
    <div className="scroll"><table><thead><tr><th>Robot</th><th>State</th><th>Battery</th><th>Assignment</th><th>Simulate</th></tr></thead><tbody>

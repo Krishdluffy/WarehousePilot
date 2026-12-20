@@ -19,6 +19,12 @@ class SampleTest(TestCase):
                 self.assertEqual(r.status_code,201)
                 site=root+'/'+str(r.json()['id'])
                 result=c.post(site+'/simulate',json={}).json()
+                if mode=='Surge':
+                    benchmark=c.post(site+'/simulate',json=dict(algorithm='dijkstra',compare=True)).json()
+                    self.assertEqual(benchmark['end'],'All orders packed')
+                    nav=benchmark['navigation']
+                    print(nav)
+                    self.assertLess(nav['visits']['astar'],nav['visits']['dijkstra'])
                 self.assertEqual(result['end'],'All orders packed')
                 self.assertEqual(result['frames'][-1][0],90 if mode=='Surge' else 30)
                 self.assertTrue(any(r[3]=='charging' for frame in result['frames'] for r in frame[2]))
