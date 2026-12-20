@@ -87,3 +87,10 @@
 .wp h1{font-size:24px}}
 
 @media(max-width:590px){.wp .content>div:not(.split) > section .plan svg{min-width:640px}.wp .plan:after{content:"Expand for larger labels";display:block;text-align:center;font-size:11px;color:#52617c;padding:5px}.wp .content>div:not(.split) > section .plan:after{content:"Swipe across the floor"}}
+.wp .ops form{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.wp .ops input[type=number]{width:82px}
+.wp .ops input,.wp .ops select{max-width:100%}
+.wp .ops button{background:#5747ce;color:white;border-radius:8px;padding:9px 13px}
+.wp .ops td form,.wp .ops td .filters{margin:0;flex-wrap:nowrap}
+.wp .ops fieldset{min-width:0}
+.wp .ops [role=status]{color:#5544c9;font-weight:600}

@@ -1,6 +1,6 @@
 [project]
 name = "warehousepilot"
-version = "0.1.0"
+version = "0.3.0"
 requires-python = ">=3.11,<3.14"
 dependencies = [
   "google-genai==2.34.0",
@@ -21,7 +21,8 @@ dependencies = [
 entrypoint = "main:app"
 
 [tool.setuptools]
-py-modules = ["main", "auth", "models", "warehouse"]
+py-modules = ["main", "auth", "models", "warehouse", "operations"]
 
 [tool.uv]
 package = false
+

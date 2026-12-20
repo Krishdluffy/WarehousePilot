@@ -1,4 +1,5 @@
-﻿import {createRoot} from 'react-dom/client'
+﻿import {Operations} from './operations'
+import {createRoot} from 'react-dom/client'
 import {useEffect,useState} from 'react'
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query'
 import {Warehouse,LayoutDashboard,Map,Package,Boxes,Bot,ChartNoAxesCombined,LogOut,Play,Pause,RotateCcw,Maximize2,ArrowUpRight,CheckCheck,Clock3,CodeXml} from 'lucide-react'
@@ -9,7 +10,7 @@ import './style.css'
 import './dashboard.css'
 
 const client=new QueryClient()
-const views={'Overview':LayoutDashboard,'Warehouse floor':Map,'Orders':Package,'Inventory':Boxes,'Robot fleet':Bot,'Analytics':ChartNoAxesCombined}
+const views={'Overview':LayoutDashboard,'Warehouse floor':Map,'Orders':Package,'Inventory':Boxes,'Robot fleet':Bot,'Analytics':ChartNoAxesCombined,'Saved operations':Warehouse}
 type View=keyof typeof views
 function Workspace({email,exit}:{email:string,exit:()=>void}){
  const [page,setPage]=useState<View>('Overview')
@@ -30,7 +31,7 @@ function Workspace({email,exit}:{email:string,exit:()=>void}){
    const id=setInterval(()=>time(t=>Math.min(t+1,duration)),1000/speed)
    return ()=>clearInterval(id)
  },[playing,speed])
- function go(p:View,f='All'){setPage(p);limit(f);search('');window.scrollTo(0,0)}
+ function go(p:View,f='All'){if(p==='Saved operations')run(false);setPage(p);limit(f);search('');window.scrollTo(0,0)}
  function locate(id:string){pick(id);go('Warehouse floor')}
  if(isError)return <button onClick={()=>refetch()}>Floor unavailable. Retry</button>
  if(!data)return <p>Loading warehouse…</p>
@@ -56,6 +57,7 @@ function Workspace({email,exit}:{email:string,exit:()=>void}){
    <div className="profile"><span>{email[0].toUpperCase()}</span><div title={email}>{email}</div><button title="Sign out" aria-label="Sign out" onClick={exit}><LogOut/></button></div>
   </aside>
   <main>
+   {page==='Saved operations'?<Operations/>:<>
    <div className="bar"><b><Warehouse/>{data.name}</b><span>Sample shift · Tab only</span></div>
    <div className="content">
     <div className="heading"><h1>{page}</h1>
@@ -100,7 +102,9 @@ function Workspace({email,exit}:{email:string,exit:()=>void}){
     </section>}
     </div>
    </div>
+   </>}
   </main>
  </div>
 }
 createRoot(document.getElementById('root')!).render(<QueryClientProvider client={client}><Account>{(user,exit)=><Workspace email={user.email} exit={exit}/>}</Account></QueryClientProvider>)
+

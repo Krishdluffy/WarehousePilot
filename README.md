@@ -10,7 +10,27 @@ Accounts persist in the ignored warehouse.db SQLite file. The default signing ke
 
 ## Development
 
-Run `python -m unittest test_workspace` to test the API with a temporary database. In frontend run `npm ci` and `npm run build`, then copy dist/index.html into the repository root.
+Run `python -m unittest test_workspace test_operations` to test the API with a temporary database. In frontend run `npm ci` and `npm run build`, then copy dist/index.html into the repository root.
 
-The prior application is preserved on backup/freightpilot. This branch replaces the shipment interface and endpoints. Persistent orders and inventory, autonomous routing, background jobs and AI are future milestones. Run node --experimental-strip-types shift.test.mjs in frontend with Node 22.16 to check the demo.
+The prior application is preserved on backup/freightpilot. This branch replaces the shipment interface and endpoints. Autonomous routing, background jobs and AI are future milestones. Run node --experimental-strip-types shift.test.mjs in frontend with Node 22.16 to check the demo.
 
+
+
+## Saved operations
+
+Choose Saved operations in the dashboard. Create a warehouse, add a product and receive units before reserving a single-product order. Register robots and set each status independently. These records persist in the local SQLite database per account. The scripted shift and its sample data remain independent.
+
+Sign in first. The interactive API reference at /docs uses the session cookie. Start with GET or POST /api/v1/warehouses. Under /api/v1/warehouses/{warehouse_id} the following routes are available.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET, POST | /products | List or create a product with name, sku and shelf |
+| GET | /inventory | Read available and reserved units per SKU |
+| POST | /inventory/{product_id}/receive | Add a positive integer quantity |
+| GET, POST | /orders | List orders or reserve product_id and quantity atomically |
+| POST | /orders/{order_id}/cancel | Return reserved units to available stock |
+| POST | /orders/{order_id}/fulfill | Consume reserved units |
+| GET, POST | /robots | List or register by code and optional battery percentage |
+| PATCH | /robots/{robot_id} | Set status to idle, charging or maintenance |
+
+A conflict returns HTTP 409 for insufficient stock, duplicate codes or closed orders. Receipt and reservation requests create separate changes each time. Check current records before retrying after a lost connection.
