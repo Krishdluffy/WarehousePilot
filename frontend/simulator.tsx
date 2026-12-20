@@ -43,7 +43,7 @@ export function Simulator({site}:{site:string}){
  }
  const frame=data?.frames[tick]
  return <section className="sim">
-  <h2>Shift simulator <button disabled={busy} onClick={()=>load()}>{busy?'Calculating…':data?'Reset from saved data':'Load shift'}</button></h2>
+  <h2>Private shift simulator <button disabled={busy} onClick={()=>load()}>{busy?'Calculating…':data?'Reset from saved data':'Load shift'}</button></h2>
   <p>Uses the last saved floor and reserved orders. Playback and failures stay in this tab. Saved stock and orders are unchanged.</p>
   <div className="simbar">
     <label>Routing <select disabled={busy} aria-label="Routing algorithm" value={algorithm} onChange={e=>{method(e.target.value);play(false);show(undefined);seek(0)}}>
