@@ -25,7 +25,13 @@ class SampleTest(TestCase):
                     nav=benchmark['navigation']
                     print(nav)
                     self.assertLess(nav['visits']['astar'],nav['visits']['dijkstra'])
-                print(mode,result['navigation'],result['frames'][-1][0])
+                for policy in ('priority','hungarian','ortools'):
+                    trial=c.post(site+'/simulate',json={'allocation':policy}).json()
+                    print(mode,policy,trial['frames'][-1][0],len(trial['frames'])-1,trial['navigation']['waits'])
+                    self.assertEqual(trial['end'],'All orders packed')
+                    for _,_,bots in trial['frames']:
+                        tasks=[b[4] for b in bots if b[4] is not None]
+                        self.assertEqual(len(set(tasks)),len(tasks))
                 for a,b in zip(result['frames'],result['frames'][1:]):
                     steps=set()
                     for prev,nxt in zip(a[2],b[2]):

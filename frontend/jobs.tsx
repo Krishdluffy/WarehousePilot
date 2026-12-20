@@ -2,7 +2,7 @@ import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {useState} from 'react'
 import {request} from './account'
 
-const names={simulation:'Shift report',benchmark:'Routing benchmark',breakdown:'Breakdown comparison',inventory:'Inventory report',batch:'Create reserved orders'}
+const names={allocation:'Task allocation benchmark',simulation:'Shift report',benchmark:'Routing benchmark',breakdown:'Breakdown comparison',inventory:'Inventory report',batch:'Create reserved orders'}
 type Report={packed:number,orders:number,units:number,seconds:number,waits:number,end:string}
 type Job={id:string,kind:keyof typeof names,status:string,progress:number,created:number,attempts:number,result:Record<string,Report|number|string>}
 const active=(job:Job)=>['queued','running','retrying'].includes(job.status)

@@ -1,4 +1,4 @@
-﻿"""Authenticated job submission. One outstanding job per warehouse."""
+"""Authenticated job submission. One outstanding job per warehouse."""
 import secrets
 import time
 from typing import Literal
@@ -13,7 +13,7 @@ from operations import Base, DB, Operate, Site, Schema
 from simulation import snapshot
 
 router = APIRouter(prefix="/api/v1/warehouses", tags=["Background jobs"])
-Kind = Literal["simulation", "benchmark", "breakdown", "inventory", "batch"]
+Kind = Literal["simulation", "benchmark", "allocation", "breakdown", "inventory", "batch"]
 
 
 class Job(Base):
@@ -46,7 +46,7 @@ class View(Submit):
 
 @router.post("/{warehouse_id}/jobs", status_code=202, response_model=View, dependencies=[Depends(throttle)])
 def submit(site: Operate, body: Submit, db: DB):
-    if body.kind in ("simulation","benchmark","breakdown"):
+    if body.kind in ("simulation","benchmark", "allocation","breakdown"):
         snapshot(site,db)
     now = time.time()
     job = Job(id=secrets.token_hex(16),warehouse_id=site,requester=db.info["uid"],slot=site,

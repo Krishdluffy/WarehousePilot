@@ -12,6 +12,7 @@ type Shift={
  frames:[number,number,Bot[]][],events:[number,string][],end:string
 }
 export function Simulator({site}:{site:string}){
+ const [allocation,assign]=useState('priority')
  const [algorithm,method]=useState('cooperative')
  const [traffic,toggle]=useState(true)
  const [focus,follow]=useState(0)
@@ -35,7 +36,7 @@ export function Simulator({site}:{site:string}){
   play(false);lock(true);warn('')
   try{
    const r=await request('/api/v1/warehouses'+site+'/simulate',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({algorithm,compare:algorithm!=='cooperative'&&compare,incidents:updated,snapshot:event?data?.snapshot:undefined})})
+    body:JSON.stringify({algorithm,allocation,compare:algorithm!=='cooperative'&&compare,incidents:updated,snapshot:event?data?.snapshot:undefined})})
    const body=await r.json()
    if(!r.ok){warn(body.detail);return}
    show(body);if(!event)follow(0);log(updated);seek(event?event.tick:0)
@@ -46,12 +47,16 @@ export function Simulator({site}:{site:string}){
   <h2>Private shift simulator <button disabled={busy} onClick={()=>load()}>{busy?'Calculating…':data?'Reset from saved data':'Load shift'}</button></h2>
   <p>Uses the last saved floor and reserved orders. Playback and failures stay in this tab. Saved stock and orders are unchanged.</p>
   <div className="simbar">
+    <label>Task allocation <select aria-label="Task allocation" disabled={busy} value={allocation} onChange={e=>{assign(e.target.value);play(false);show(undefined);seek(0)}}>
+      <option value="priority">Priority queue</option><option value="hungarian">Hungarian</option><option value="ortools">OR-Tools min-cost flow</option>
+    </select></label>
     <label>Routing <select disabled={busy} aria-label="Routing algorithm" value={algorithm} onChange={e=>{method(e.target.value);play(false);show(undefined);seek(0)}}>
       <option value="cooperative">Cooperative A* (space-time)</option><option value="astar">A* (Manhattan)</option><option value="dijkstra">Dijkstra</option>
     </select></label>
     {algorithm==='cooperative'?<label><input type="checkbox" checked={traffic} onChange={e=>toggle(e.target.checked)}/>Fleet paths</label>:<label><input type="checkbox" checked={compare} disabled={busy} onChange={e=>{benchmark(e.target.checked);play(false);show(undefined);seek(0)}}/> Compare both algorithms</label>}
   </div>
-  <p>Changing routing settings clears playback. Load the shift again to apply them.</p>
+  <p>Changing allocation or routing clears playback. Load the shift again to apply them.</p>
+  {allocation!=='priority'&&<p>Matches idle robots using floor distance, battery, priority and shelf traffic. {allocation==='ortools'?'OR-Tools also spreads simultaneous picks across shelves.':''}</p>}
   {error&&<div role="alert">{error}</div>}
   {data&&frame&&<>
    <div className="simbar">

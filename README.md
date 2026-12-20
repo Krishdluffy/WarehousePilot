@@ -96,3 +96,11 @@ StartWorker.cmd starts the local loopback RabbitMQ broker on port 15675, the Cel
 Migration wp006 requires SELECT, INSERT and UPDATE on warehouse_jobs. The API commits a durable job before returning HTTP 202. The dispatcher leases due rows and publishes IDs to warehousepilot.jobs.v1. Workers claim via conditional update, recheck membership, and commit batch stock changes with completion. A cancelled running task may finish computing, but its results and stock changes are discarded. Stale running claims are eligible for recovery after five minutes. Up to three attempts are allowed. Progress reflects job stages, not a time estimate.
 
 POST /api/v1/warehouses/{id}/jobs with kind simulation, benchmark, inventory, breakdown or batch. GET the same path for history, GET /jobs/{job_id} under the warehouse for detail, or POST /jobs/{job_id}/cancel to cancel.
+
+## Task allocation
+
+In Saved operations > Private shift simulator, choose Priority queue (default), Hungarian or OR-Tools min-cost flow. The simulate endpoint accepts allocation values priority, hungarian and ortools. Shared playback keeps priority scheduling. Select Task allocation benchmark under Background jobs to run all three with cooperative routing on one snapshot. This job requires the worker.
+
+Each simulated second, the optimized policies match idle robots above 35% battery to pending orders. Costs combine grid steps to a shelf and packing station, two service ticks, priority penalties (0/12/24), estimated battery headroom and eight points per active picker targeting the same shelf. Candidate pairs must have an estimated route to packing and a charger with four steps of margin. Dynamic detours may consume additional charge. Priority is a soft preference. Hungarian minimizes the assignment matrix with dummy idle columns. OR-Tools adds increasing marginal costs for simultaneous picks from one shelf. These are rolling decisions, with no guarantee of a globally shortest shift.
+
+Run python -m unittest discover for small exact solver checks and seed-42 scenario integration tests.

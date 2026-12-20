@@ -1,5 +1,6 @@
 """Deterministic, read-only simulations of saved warehouse backlogs."""
 from typing import Literal
+from allocation import Allocator
 from cooperative import Planner
 from navigation import network, neighbors, shortest
 from hashlib import sha256
@@ -22,6 +23,7 @@ class Incident(Schema):
 
 
 class Run(Schema):
+    allocation: Literal["priority","hungarian","ortools"] = "priority"
     algorithm: Literal["astar", "dijkstra", "cooperative"] = "cooperative"
     compare: bool = False
     incidents: list[Incident] = Field(default_factory=list, max_length=20)
@@ -58,7 +60,7 @@ def snapshot(site, db):
     return dict(layout=plan.layout, robots=robots, jobs=jobs)
 
 
-def run(source, incidents, algorithm="astar", compare=False):
+def run(source, incidents, algorithm="astar", compare=False, allocation="priority"):
     layout, jobs = source["layout"], source["jobs"]
     robots = [dict(r, pos=tuple(r["pos"])) for r in source["robots"]]
     cells = layout["cells"]
@@ -94,6 +96,7 @@ def run(source, incidents, algorithm="astar", compare=False):
         raise HTTPException(422, "A shelf has no accessible picking cell.")
     if any(e.robot not in {r["code"] for r in robots} for e in incidents):
         raise HTTPException(422, "Unknown robot.")
+    allocator = Allocator(edges, targets, packing, docks, jobs, allocation) if allocation!="priority" else None
     pending = list(range(len(jobs)))
     frames, events = [], []
     completed = units = stalled = 0
@@ -134,6 +137,13 @@ def run(source, incidents, algorithm="astar", compare=False):
         occupied = {r["pos"] for r in robots}
         progress = False
         requests = {}
+        if allocator:
+            chosen = allocator.assign(robots,pending)
+            for idx,task in chosen.items():
+                pending.remove(task)
+                robots[idx].update(job=task,state="picking")
+            for idx in allocator.charge:
+                robots[idx]["state"]="charging"
         for i,r in enumerate(robots):
             pos, job = r["pos"], r["job"]
             if r["state"] == "maintenance":
@@ -141,7 +151,7 @@ def run(source, incidents, algorithm="astar", compare=False):
             if job is None:
                 if r["battery"] <= 35 or r["state"] == "charging":
                     r["state"] = "charging"
-                elif pending:
+                elif pending and not allocator:
                     job = r["job"] = pending.pop(0)
                     r["state"] = "picking"
                 else:
@@ -197,7 +207,7 @@ def run(source, incidents, algorithm="astar", compare=False):
             if planner.stats["yields"] > before:
                 events.append([tick+1, "Traffic recovery: robot yielded"])
         stalled = 0 if progress else stalled+1
-    return dict(frames=frames, events=events, end=end,
+    return dict(allocation=allocation, frames=frames, events=events, end=end,
                 navigation=dict(source=graph_source, algorithm=algorithm, **planner.stats) if planner else dict(source=graph_source, algorithm=algorithm, visits=visits,
                                 searches=searches, moves=moves, waits=waits))
 
@@ -209,5 +219,5 @@ def simulate(site: Site, body: Run, db: DB):
     digest = sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()
     if body.snapshot and body.snapshot != digest:
         raise HTTPException(409, "Warehouse changed. Load a new shift to continue.")
-    return dict(**source, snapshot=digest, **run(source, body.incidents, body.algorithm, body.compare))
+    return dict(**source, snapshot=digest, **run(source, body.incidents, body.algorithm, body.compare, body.allocation))
 

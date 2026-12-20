@@ -61,6 +61,8 @@ def process(db, job):
     source=snapshot(site,db)
     db.rollback()
     cases={"cooperative":("cooperative",[])}
+    if kind=="allocation":
+        cases={k:("cooperative",[]) for k in ("priority","hungarian","ortools")}
     if kind=="benchmark":
         cases.update(astar=("astar",[]),dijkstra=("dijkstra",[]))
     if kind=="breakdown":
@@ -70,7 +72,7 @@ def process(db, job):
         cases["failure "+robot["code"]]=("cooperative",[Incident(tick=0,robot=robot["code"],failed=True)])
     result={}
     for label,(method,events) in cases.items():
-        shift=run(source,events,method)
+        shift=run(source,events,method,allocation=label if kind=="allocation" else "priority")
         frames=shift["frames"]
         result[label]=dict(packed=frames[-1][0],orders=len(source["jobs"]),units=frames[-1][1],
                            seconds=len(frames)-1,waits=shift["navigation"]["waits"],end=shift["end"])

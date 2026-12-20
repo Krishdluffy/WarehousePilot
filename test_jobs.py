@@ -34,7 +34,7 @@ class JobTest(TestCase):
                 c.post(url+'/'+jid+'/cancel').raise_for_status()
                 worker.execute.run(jid)
                 self.assertEqual(c.get(url+'/'+jid).json()['status'],'cancelled')
-                for kind in ('inventory','benchmark','simulation','breakdown'):
+                for kind in ('inventory','benchmark','simulation','allocation','breakdown'):
                     jid=submit(kind)
                     worker.execute.run(jid)
                     self.assertEqual(c.get(url+'/'+jid).json()['status'],'completed')
