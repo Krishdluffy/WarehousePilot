@@ -10,6 +10,7 @@ from storage import database_url
 from auth import router
 from models import Base
 from operations import router as operations_router
+from jobs import router as jobs_router
 from live import router as live_router
 from simulation import router as simulation_router
 from samples import router as sample_router
@@ -27,7 +28,7 @@ async def lifespan(app):
             Base.metadata.create_all(engine)
         else:
             with engine.connect() as conn:
-                if conn.scalar(text("SELECT version_num FROM alembic_version")) != "wp005":
+                if conn.scalar(text("SELECT version_num FROM alembic_version")) != "wp006":
                     raise RuntimeError("Warehouse schema upgrade needed")
         app.state.engine = engine
         yield
@@ -35,13 +36,14 @@ async def lifespan(app):
         engine.dispose()
 
 
-app = FastAPI(title="WarehousePilot", version="0.11.0", lifespan=lifespan)
+app = FastAPI(title="WarehousePilot", version="0.12.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(warehouse_router)
 app.include_router(operations_router)
 app.include_router(sample_router)
 app.include_router(simulation_router)
 app.include_router(live_router)
+app.include_router(jobs_router)
 
 
 @app.get("/", include_in_schema=False)

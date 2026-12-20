@@ -1,3 +1,4 @@
+import {Jobs} from './jobs'
 import {LiveShift} from './live'
 import {Simulator} from './simulator'
 import {Editor} from './editor'
@@ -106,6 +107,7 @@ export function Operations({account,email}:{account:number,email:string}){
     </div>)}
    </section>}
    {records.data&&!records.isError&&<div key={id}>
+    <Jobs site={base} control={operate}/>
     <LiveShift site={base} control={operate}/>
     <Simulator site={base}/>
     <Editor site={base} editable={manage} shelves={items.map(i=>i.shelf)} robots={bots.map(r=>r.code)}/>
