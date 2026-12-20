@@ -1,6 +1,7 @@
 *
 !requirements.txt
 !main.py
+!assistant_api.py
 !routing.py
 !monitor.py
 !alerts.py

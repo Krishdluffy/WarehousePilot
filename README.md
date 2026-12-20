@@ -79,3 +79,11 @@ The API reads directed FP_SERVICE edges between FPPort nodes, filters closures, 
 On the original PC run StartGraph.cmd after reboot and keep its console open. The local Neo4j Community server listens on loopback port 17687. Its generated password is outside the repository. The server has already been seeded.
 
 For a new deployment point NEO4J_URI, NEO4J_USER and NEO4J_PASSWORD at a dedicated database named neo4j. Run python routing.py once with write privileges to seed the demo, then use read access for the API. Use neo4j+s for remote connections. The API reports source neo4j when connected. Without a configured database the public demo runs the same algorithm against the bundled sample graph and reports source sample. A configured but unreachable graph returns 503.
+
+## Operations assistant
+
+Sign in and open Assistant. Try "Find cheaper routes for delayed shipments avoiding Suez" or "Fastest route from Mumbai to Rotterdam". Each request runs a read-only LangGraph workflow. The server selects the account from the authenticated session, reads up to ten matching shipments ordered by ETA, and calculates sample prices with Dijkstra. Exclusions refer to intermediate port calls. The interface shows the executed tools. Each turn is independent.
+
+Local rules are the default and support a limited vocabulary. For Gemini planning on the original Windows PC, run SetupGemini.cmd. It validates a hidden key using a sample prompt and saves it under Windows account protection outside the repository. On other hosts configure GEMINI_API_KEY as a backend secret. GEMINI_MODEL defaults to gemini-3.1-flash-lite. Refresh and explicitly choose Gemini. Never put a key into browser code, a question or Git. A shared hosted key allows signed-in users to consume its quota. Configure provider limits before enabling it.
+
+Gemini receives the current question, static instructions, available ports and expected schema. The model selects a structured plan and does not receive database query results. The app renders tool results directly. No chat history is stored in the database. Without a configured key, the interface uses local rules only. Run python -m unittest test_assistant for isolation and mocked model tests.

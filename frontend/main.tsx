@@ -1,4 +1,6 @@
-﻿import {Planner} from './planner'
+﻿import {Assistant} from './assistant'
+import {Sparkles} from 'lucide-react'
+import {Planner} from './planner'
 import {Route} from 'lucide-react'
 import {Monitor} from './monitor'
 import {Tracking} from './tracking'
@@ -82,16 +84,16 @@ function App({user,exit}:{user:{id:number,email:string,role:string},exit:()=>voi
  <aside><strong><Ship/>FreightPilot</strong>
  <nav><button className={tracking===null&&!register?'active':''} onClick={()=>navigate(false)}><LayoutDashboard/>Overview</button>
  <button className={tracking===null&&register?'active':''} onClick={()=>navigate(true)}><Boxes/>Shipments</button>
- <button className={tracking!==null&&tracking!==-2?'active':''} onClick={()=>track(-1)}><MapIcon/>Tracking map</button><button className={tracking===-2?'active':''} onClick={()=>track(-2)}><Route/>Route planner</button><a href="/docs" target="_blank"><CodeXml/>API docs<ArrowUpRight/></a></nav>
+ <button className={tracking!==null&&tracking>=-1?'active':''} onClick={()=>track(-1)}><MapIcon/>Tracking map</button><button className={tracking===-2?'active':''} onClick={()=>track(-2)}><Route/>Route planner</button><button className={tracking===-3?'active':''} onClick={()=>track(-3)}><Sparkles/>Assistant</button><a href="/docs" target="_blank"><CodeXml/>API docs<ArrowUpRight/></a></nav>
  <footer>Private workspace</footer></aside>
  <main>
  <header className="row"><Identity user={user} exit={exit}/>
  <button aria-label="Toggle theme" onClick={()=>{
  document.documentElement.classList.toggle('dark',!dark);localStorage.setItem('theme',dark?'light':'dark');setDark(!dark)
  }}>{dark?<Sun/>:<Moon/>}</button></header>
- <div className="row intro"><div><h1>{tracking===-2?'Route planner':tracking!==null?'Tracking map':register?'Shipments':'Shipment overview'}</h1><p>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><AddShipment/></div>
+ <div className="row intro"><div><h1>{tracking===-3?'Assistant':tracking===-2?'Route planner':tracking!==null?'Tracking map':register?'Shipments':'Shipment overview'}</h1><p>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><AddShipment/></div>
  {isError&&<div role="alert">Unable to refresh shipments. <button onClick={()=>refetch()}>Retry</button></div>}
- {isPending?<p>Loading shipments…</p>:tracking===-2?<Planner/>:tracking!==null?<Tracking key={tracking} rows={rows} initial={tracking===-1?undefined:tracking}/>:<>
+ {isPending?<p>Loading shipments…</p>:tracking===-3?<Assistant/>:tracking===-2?<Planner/>:tracking!==null?<Tracking key={tracking} rows={rows} initial={tracking===-1?undefined:tracking}/>:<>
  {!register&&<>
  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{labels.slice(0,4).map((label,i)=>{
  const Icon=icons[i]
@@ -121,6 +123,7 @@ function App({user,exit}:{user:{id:number,email:string,role:string},exit:()=>voi
 }
 if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')
 createRoot(document.getElementById('root')!).render(location.protocol==='file:'?<a href="http://127.0.0.1:8010/">Open FreightPilot through the local server</a>:<QueryClientProvider client={client}><Account>{(user,exit)=><App user={user} exit={exit}/>}</Account></QueryClientProvider>)
+
 
 
 

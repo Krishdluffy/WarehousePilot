@@ -59,3 +59,11 @@ form label{display:block;margin:18px 0}form input{display:block;width:100%;margi
 .planner h2{margin:3px 0}
 .planner .options small{font-weight:700;color:var(--accent)}
 @media(max-width:530px){.planner .controls button{display:none}.planner .sea{height:275px}.planner .leaflet-tooltip{font-size:10px;padding:3px}}
+.copilot{max-width:950px;overflow-wrap:anywhere}
+.copilot .row{flex-wrap:wrap}
+.copilot h2{margin-bottom:6px}
+.copilot small{color:var(--accent)}
+.prompts,.copilot form{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.prompts button{padding:8px 12px;border-radius:14px;color:var(--accent);background:var(--paper);text-align:left}
+.prompts button:hover{outline:1px solid var(--accent)}
+.copilot form input{flex:1 1 240px;margin:0;padding:12px}
