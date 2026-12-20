@@ -32,13 +32,13 @@ function position(points:Point[],fraction:number):Point{
  return points[points.length-1]
 }
 
-function RouteMap({a,b,progress}:{a:string,b:string,progress?:number}){
+export function RouteMap({a,b,progress,stops}:{a:string,b:string,progress?:number,stops?:string[]}){
  const container=useRef<HTMLDivElement>(null)
  const marker=useRef<L.Marker|null>(null)
  const fit=useRef(()=>{})
  useEffect(()=>{
   const map=L.map(container.current!,{preferCanvas:true,minZoom:1,maxZoom:8,zoomSnap:0.25,scrollWheelZoom:false,attributionControl:false})
-  const line=path(a,b)
+  const line=stops?stops.map(n=>ports[n]):path(a,b)
   for(const offset of [-360,0,360]){
    if(offset!==0&&!line.some(p=>Math.abs(p[1])>180&&p[1]*offset>0))continue
    L.geoJSON(world,{interactive:false,coordsToLatLng:c=>L.latLng(c[1],c[0]+offset),style:{weight:1,color:'#91b9bb',fillColor:'#f5f5e9',fillOpacity:1}}).addTo(map)
@@ -48,6 +48,10 @@ function RouteMap({a,b,progress}:{a:string,b:string,progress?:number}){
   fit.current()
   L.polyline(line,{color:'#fff',weight:7,interactive:false}).addTo(map)
   L.polyline(line,{color:'#097c77',weight:3,dashArray:'7 6'}).addTo(map)
+  stops?.slice(1,-1).forEach((n,i)=>{
+   L.circleMarker(ports[n],{radius:7,color:'white',weight:2,fillColor:'#08796c',fillOpacity:1})
+    .bindTooltip(n,{permanent:true,direction:i%2?'bottom':'top',offset:[0,i%2?8:-8]}).addTo(map)
+  })
   for(const [i,name] of [a,b].entries()){
    const p=line[i?line.length-1:0]
    L.circleMarker(p,{radius:8,weight:3,color:'#fff',fillColor:i?'#dc6028':'#123654',fillOpacity:1})
@@ -58,7 +62,7 @@ function RouteMap({a,b,progress}:{a:string,b:string,progress?:number}){
   const resize=new ResizeObserver(()=>{map.invalidateSize();fit.current()})
   resize.observe(container.current!)
   return ()=>{resize.disconnect();map.remove();marker.current=null}
- },[a,b,progress!==undefined])
+ },[a,b,progress!==undefined,stops])
  useEffect(()=>{if(progress!==undefined)marker.current?.setLatLng(position(path(a,b),progress/100))},[progress,a,b])
  return <div className="sea"><div ref={container} aria-label={a+' to '+b+' interactive map'}/>
  <button title="Fit route" aria-label="Fit route" onClick={()=>fit.current()}><LocateFixed/></button>

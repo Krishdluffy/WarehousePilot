@@ -65,3 +65,17 @@ For separate Linux services, set REDIS_URL and RABBITMQ_URL on all three process
     celery -A monitor:queue beat --loglevel=INFO
 
 To run the queue integration test, supply dedicated disposable RabbitMQ and Redis URLs, set TEST_QUEUE=1, and run python -m unittest test_monitor. The test runs a real solo worker with an isolated SQLite database and synthetic shipments. Do not point the test at a live queue.
+
+## Route planner
+
+[Try the planner without signing in](https://freightpilot.fastapicloud.dev/#planner). Select two of 20 ports, rank by cost or time, and exclude intermediate ports. Sample rates are USD per container. Days include handling. Closures remove port calls, not physical channels or geographic areas. Map lines are schematic. No carrier data or private shipments are used.
+
+GET /api/v1/routes/ports lists endpoints. POST /api/v1/routes/optimize accepts JSON like
+
+    {"origin":"Mumbai","destination":"Rotterdam","priority":"cost","avoid":["Suez"]}
+
+The API reads directed FP_SERVICE edges between FPPort nodes, filters closures, and runs heap-based Dijkstra with the secondary metric as tie-breaker. The runner-up is the best solution obtained by omitting each winning edge in turn. All weights are positive. A disconnected graph returns an empty list. Run python -m unittest test_routing to compare results against Floyd-Warshall.
+
+On the original PC run StartGraph.cmd after reboot and keep its console open. The local Neo4j Community server listens on loopback port 17687. Its generated password is outside the repository. The server has already been seeded.
+
+For a new deployment point NEO4J_URI, NEO4J_USER and NEO4J_PASSWORD at a dedicated database named neo4j. Run python routing.py once with write privileges to seed the demo, then use read access for the API. Use neo4j+s for remote connections. The API reports source neo4j when connected. Without a configured database the public demo runs the same algorithm against the bundled sample graph and reports source sample. A configured but unreachable graph returns 503.

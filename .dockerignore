@@ -1,6 +1,7 @@
 *
 !requirements.txt
 !main.py
+!routing.py
 !monitor.py
 !alerts.py
 !auth.py

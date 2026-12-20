@@ -36,6 +36,8 @@ async def lifespan(app):
 
 app = FastAPI(title="FreightPilot", version="0.4", lifespan=lifespan)
 app.include_router(router)
+from routing import router as route_router
+app.include_router(route_router)
 from alerts import router as monitor_router
 app.include_router(monitor_router)
 
