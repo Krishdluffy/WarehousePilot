@@ -6,7 +6,7 @@ import {request} from './account'
 const root='/api/v1/warehouses'
 type Facility={id:number,name:string,role:string}
 type Stock=Facility&{sku:string,shelf:string,available:number,reserved:number}
-type Order={id:number,product_id:number,quantity:number,status:string}
+type Order={sample?:{customer:string,priority:string,minute:number},id:number,product_id:number,quantity:number,status:string}
 type Robot={id:number,code:string,battery:number,status:string}
 type Change={path:string,body?:object,form?:HTMLFormElement,method?:string}
 
@@ -38,8 +38,8 @@ export function Operations({account,email}:{account:number,email:string}){
    onMutate:()=>notify('Saving…'),
    onError:e=>{notify(e.message);cache.invalidateQueries({queryKey:['sites']})},
    onSuccess:async(row,{path,form})=>{
-     form?.reset()
-     if(!path){
+     if(path!=='/generate')form?.reset()
+     if(!path||path==='/generate'){
        await cache.invalidateQueries({queryKey:['sites']})
        select(row.id)
      }else await cache.invalidateQueries({queryKey:['records',id]})
@@ -52,7 +52,7 @@ export function Operations({account,email}:{account:number,email:string}){
      event.preventDefault()
      const form=event.currentTarget
      const body=Object.fromEntries(Array.from(new FormData(form),([k,v])=>
-       [k,['quantity','product_id','battery','account'].includes(k)?Number(v):v]))
+       [k,['quantity','product_id','battery','account','seed'].includes(k)?Number(v):v]))
      change.mutate({path,form,body,method:path.endsWith('/members')?'PUT':'POST'})
    }
  }
@@ -62,6 +62,19 @@ export function Operations({account,email}:{account:number,email:string}){
  return <div className="content ops">
   <div className="heading"><h1>Saved operations</h1><span role="status">{message}</span></div>
   <fieldset disabled={change.isPending}>
+   <section><h2>Sample warehouse</h2>
+    <p>Creates a separate 16 by 12 floor with 30 products, 5 robots and reserved orders. Save any open floor edits before switching.</p>
+    <form onSubmit={submit('/generate')}>
+     <select name="scenario" aria-label="Scenario">
+      <option value="Normal">Normal shift - 30 orders</option>
+      <option value="Surge">Demand surge - 90 orders</option>
+      <option value="Breakdown">Robot breakdown - 30 orders</option>
+     </select>
+     <label>Seed <input name="seed" type="number" required min={0} max={999999} defaultValue={42}/></label>
+     <button>Generate sample warehouse</button>
+    </form>
+    <p>Repeat a seed and scenario to reproduce the dataset. Arrival minutes describe a simulated hour. All orders start reserved.</p>
+   </section>
    <section><h2>Warehouse</h2>
     <div className="filters">
     {id&&<select aria-label="Current warehouse" value={id} onChange={e=>{select(+e.target.value);notify('')}}>
@@ -107,9 +120,9 @@ export function Operations({account,email}:{account:number,email:string}){
        <select aria-label="Order product" name="product_id">{items.filter(i=>i.available).map(i=><option key={i.id} value={i.id}>{i.sku} · {i.name}</option>)}</select>
        <input {...qty}/><button>Reserve order</button>
      </form>:<p>Receive stock to reserve an order.</p>}
-     {!!orders.length&&<div className="scroll"><table><thead><tr><th>Order</th><th>SKU</th><th>Units</th><th>Status</th><th>Actions</th></tr></thead>
+     {!!orders.length&&<div className="scroll"><table><thead><tr><th>Order</th><th>SKU</th><th>Units</th><th>Status</th><th>Actions</th><th>Customer</th><th>Priority</th><th>Arrival</th></tr></thead>
       <tbody>{orders.map(o=><tr key={o.id}><td>#{o.id}</td><td>{items.find(i=>i.id===o.product_id)?.sku}</td><td>{o.quantity}</td><td>{o.status}</td>
-      <td>{operate&&o.status==='reserved'&&<div className="filters">{['Fulfill','Cancel'].map(a=><button key={a} onClick={()=>change.mutate({path:base+'/orders/'+o.id+'/'+a.toLowerCase()})}>{a}</button>)}</div>}</td></tr>)}</tbody>
+      <td>{operate&&o.status==='reserved'&&<div className="filters">{['Fulfill','Cancel'].map(a=><button key={a} onClick={()=>change.mutate({path:base+'/orders/'+o.id+'/'+a.toLowerCase()})}>{a}</button>)}</div>}</td><td>{o.sample?.customer??'-'}</td><td>{o.sample?.priority??'-'}</td><td>{o.sample?'+'+o.sample.minute+' min':'-'}</td></tr>)}</tbody>
      </table></div>}
     </section>
     <section><h2>Robot fleet</h2>

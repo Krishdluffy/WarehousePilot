@@ -1,8 +1,10 @@
 [project]
 name = "warehousepilot"
-version = "0.6.0"
+version = "0.7.0"
 requires-python = ">=3.11,<3.14"
 dependencies = [
+  "Faker==40.83.0",
+  "numpy==2.4.6",
   "google-genai==2.34.0",
   "langgraph==1.3.5",
   "neo4j==6.4.1",
@@ -21,7 +23,7 @@ dependencies = [
 entrypoint = "main:app"
 
 [tool.setuptools]
-py-modules = ["main", "auth", "models", "warehouse", "operations", "storage", "migrate"]
+py-modules = ["main", "auth", "models", "warehouse", "operations", "storage", "migrate", "samples"]
 
 [tool.uv]
 package = false

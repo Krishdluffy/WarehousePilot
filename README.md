@@ -51,3 +51,9 @@ Migration wp002 requires SELECT, INSERT, UPDATE and DELETE on memberships for th
 Select a warehouse in Saved operations. Administrators and managers can edit a 4–40 by 4–40 grid, drag objects or tap to move them, resize, zoom, pan, undo and explicitly save. Operators and viewers can inspect it. Save before switching warehouses. Coordinates are zero-based in the API. GET and PUT /api/v1/warehouses/{warehouse_id}/floor use a version field to detect concurrent changes. Only the latest version persists. Shelf and robot labels can match existing records but do not modify inventory or robot state. The sample simulation remains separate.
 
 Migration wp003 requires SELECT, INSERT and UPDATE on floor_plans for the runtime role.
+
+## Synthetic data
+
+Saved operations > Generate sample warehouse creates a new persistent warehouse for the signed-in user. POST /api/v1/warehouses/generate accepts a seed from 0 to 999999 and scenario Normal, Surge or Breakdown. Repeated seeds reproduce generated values with the pinned Faker and NumPy versions. Database IDs and warehouse names differ across runs. Each run creates 30 products, matching shelves, five robots and a reserved backlog. Normal and Breakdown have 30 orders, Surge has 90 with clustered arrival times and concentrated demand. Breakdown puts R01 into maintenance. Arrival offsets are historical sample metadata. No scheduled events or automatic robot movements run on saved floors.
+
+Migration wp004 requires SELECT and INSERT on sample_orders for the runtime login.

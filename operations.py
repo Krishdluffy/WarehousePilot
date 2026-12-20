@@ -46,6 +46,14 @@ class Robot(Base):
     status: Mapped[str] = mapped_column(default="idle")
 
 
+class SampleOrder(Base):
+    __tablename__ = "sample_orders"
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), primary_key=True)
+    customer: Mapped[str]
+    priority: Mapped[str]
+    minute: Mapped[int]
+
+
 class Order(Base):
     __tablename__ = "orders"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -92,7 +100,14 @@ class NewOrder(StockChange):
     product_id: PositiveId
 
 
+class SampleInfo(Schema):
+    customer: str
+    priority: str
+    minute: int
+
+
 class OrderView(NewOrder):
+    sample: SampleInfo | None = None
     id: int
     status: str
 
@@ -220,7 +235,10 @@ def receive(site: Operate, product_id: PositiveId, body: StockChange, db: DB):
 
 @router.get("/{warehouse_id}/orders", response_model=list[OrderView])
 def orders(site: Site, db: DB):
-    return db.scalars(select(Order).where(Order.warehouse_id == site).order_by(Order.id.desc())).all()
+    rows = db.execute(select(Order, SampleOrder).outerjoin(SampleOrder).where(
+        Order.warehouse_id == site).order_by(Order.id.desc()))
+    return [dict(id=o.id, quantity=o.quantity, product_id=o.product_id,
+                 status=o.status, sample=sample) for o, sample in rows]
 
 
 @router.post("/{warehouse_id}/orders", status_code=201, response_model=OrderView)

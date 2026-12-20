@@ -77,3 +77,6 @@ wcwidth==0.9.6
 websockets==17.4
 xxhash==4.1.0
 zstandard==0.26.0
+
+Faker==40.83.0
+numpy==2.4.6
