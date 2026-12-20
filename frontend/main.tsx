@@ -1,3 +1,4 @@
+import {ThemeSwitch} from './theme'
 import {Operations} from './operations'
 import {createRoot} from 'react-dom/client'
 import {useEffect,useState} from 'react'
@@ -8,6 +9,7 @@ import {Floor} from './floor'
 import {duration,shift,startTick,type Layout} from './shift'
 import './style.css'
 import './dashboard.css'
+import './theme.css'
 
 const client=new QueryClient()
 const views={'Overview':LayoutDashboard,'Warehouse floor':Map,'Orders':Package,'Inventory':Boxes,'Robot fleet':Bot,'Analytics':ChartNoAxesCombined,'Saved operations':Warehouse}
@@ -54,7 +56,7 @@ function Workspace({account,email,exit}:{account:number,email:string,exit:()=>vo
    <small>WORKSPACE</small>
    <nav>{(Object.keys(views) as View[]).map(p=>{const Icon=views[p];return <button key={p} aria-current={page===p?'page':undefined} onClick={()=>go(p)}><Icon/>{p}</button>})}</nav>
    <a href="/docs" target="_blank" rel="noreferrer"><CodeXml/>API docs <ArrowUpRight/></a>
-   <div className="profile"><span>{email[0].toUpperCase()}</span><div title={email}>{email}</div><button title="Sign out" aria-label="Sign out" onClick={exit}><LogOut/></button></div>
+   <div className="profile"><ThemeSwitch/><span>{email[0].toUpperCase()}</span><div title={email}>{email}</div><button title="Sign out" aria-label="Sign out" onClick={exit}><LogOut/></button></div>
   </aside>
   <main>
    {page==='Saved operations'?<Operations account={account} email={email}/>:<>

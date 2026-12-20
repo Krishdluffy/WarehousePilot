@@ -1,3 +1,4 @@
+import {ThemeSwitch} from './theme'
 import {useState, useEffect, type ReactNode} from 'react'
 import {Warehouse,LogOut,ArrowRight} from 'lucide-react'
 import {useQueryClient} from '@tanstack/react-query'
@@ -44,7 +45,7 @@ export function Account({children}:{children:(user:Profile,exit:()=>void)=>React
  }
  if(loading)return <p className="p-8">Checking session…</p>
  if(user)return children(user,exit)
- return <div className="access">
+ return <div className="access"><ThemeSwitch/>
  <section><div className="flex items-center gap-3 font-bold text-xl"><Warehouse/>WarehousePilot</div>
  <div><small>FULFILLMENT LAB</small><h1>Explore the<br/>warehouse floor.</h1>
  <p>Inspect robot positions and storage zones in a sample facility.</p></div>

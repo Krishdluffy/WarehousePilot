@@ -1,0 +1,33 @@
+.themeSwitch{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 13px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-weight:600;border-radius:24px}
+.themeSwitch:focus-visible{outline:3px solid #9582ff;outline-offset:3px}
+.access>.themeSwitch{position:absolute;top:20px;right:22px}
+.access>div{padding-top:72px}
+.wp .profile .themeSwitch{background:#25334c;border-color:#425374;color:#f0f4ff;padding:7px;flex:none}
+.wp .profile .themeSwitch .themeLabel{display:none}
+@media(max-width:720px){
+ .access>.themeSwitch{top:19px;right:14px;padding:8px 10px}
+ .access>div{padding-top:30px}
+}
+@media(max-width:370px){.themeLabel{display:none}}
+.dark .access section{background:linear-gradient(145deg,#0c1f35,#0a363c)}
+.dark .access input::placeholder{color:#91a2b8}
+.dark .wp{background:#0b1220;color:#edf2ff}
+.dark .wp :is(section,.metrics button,.bar,select,input,.controls button:not(.primary)){
+ background:#162237;border-color:#2c3c54;color:#edf2ff}
+.dark .wp :is(.metrics span,.controls b,small,p,.axis,.inspect,th,.plan:after){color:#b2c2d9}
+.dark .wp :is(.inspect b,section button.robot){color:#ecf2ff}
+.dark .wp section h2 button:not(.ops button),.dark .wp td button:not(.ops button){color:#b9adff}
+.dark .wp .ops button{color:white}
+.dark .wp .ops [role=status]{color:#c3bbff}
+.dark .wp :is(.bar span,em:not([class]),em.Picking,.simstats b){background:#332f60;color:#d6d0ff}
+.dark .wp :is(td,th,.robot+.robot,.chart){border-color:#32435e}
+.dark .wp :is(th,.plan,.canvas,.simmap>div){background:#101b2d;border-color:#334562}
+.dark .wp .plan text[letter-spacing],.dark .wp .plan text[fill="#64748b"]{fill:#c0cde1}
+.dark .wp .plan pattern circle{fill:#38485e}
+.dark .wp .plan g[aria-pressed=true] rect:first-child{stroke:#b39fff}
+.dark .wp .chart{background:repeating-linear-gradient(to top,#283851 0 1px,transparent 1px 32px)}
+.dark .wp .ops .canvas button:not([class]){background:#1c2a40;border-color:#30415a}
+.dark .wp .ops .editor .palette button:not([aria-pressed=true]):not(.commit){background:#2c3e5a;color:#ecf2ff}
+.dark .wp .simmap span{border-color:#101b2d}
+.dark .wp .simmap span:not(.Robot,.Offline,.Obstacle){color:#182539}
+.dark .wp .sim [role=alert],.dark .access [role=alert]{color:#fda4af}
