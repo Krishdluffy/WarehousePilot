@@ -1,5 +1,6 @@
 """Deterministic, read-only simulations of saved warehouse backlogs."""
 from typing import Literal
+from cooperative import Planner
 from navigation import network, neighbors, shortest
 from hashlib import sha256
 import json
@@ -21,7 +22,7 @@ class Incident(Schema):
 
 
 class Run(Schema):
-    algorithm: Literal["astar", "dijkstra"] = "astar"
+    algorithm: Literal["astar", "dijkstra", "cooperative"] = "cooperative"
     compare: bool = False
     incidents: list[Incident] = Field(default_factory=list, max_length=20)
     snapshot: str | None = Field(default=None, max_length=64)
@@ -67,6 +68,7 @@ def run(source, incidents, algorithm="astar", compare=False):
     docks, packing = points("Charging"), points("Packing")
     free = {(x,y) for x in range(layout["width"]) for y in range(layout["height"])} - walls
     edges, graph_source = network(free)
+    planner = Planner(edges) if algorithm == "cooperative" else None
     visits = {algorithm: 0}
     if compare:
         visits = {"astar": 0, "dijkstra": 0}
@@ -95,6 +97,7 @@ def run(source, incidents, algorithm="astar", compare=False):
     pending = list(range(len(jobs)))
     frames, events = [], []
     completed = units = stalled = 0
+    repeats = {}
     end = "Time limit reached"
     for tick in range(LIMIT+1):
         for event in incidents:
@@ -110,10 +113,19 @@ def run(source, incidents, algorithm="astar", compare=False):
             r["state"] = "maintenance" if event.failed else "idle"
             events.append([tick, r["code"] + (" offline" if event.failed else " restored")])
             stalled = 0
+            repeats.clear()
         frames.append([completed, units, [[*r["pos"],r["battery"],r["state"],r["job"]] for r in robots]])
         if completed == len(jobs):
             end = "All orders packed"
             break
+        if planner:
+            # Repeated movement can mask an otherwise blocked aisle.
+            signature = (completed, tuple((r["pos"],r["job"],r["state"],
+                         r["battery"] if r["state"]=="charging" else None) for r in robots))
+            repeats[signature] = repeats.get(signature,0)+1
+            if repeats[signature] >= 6:
+                end = "Repeated traffic pattern - check aisle space or restore robots"
+                break
         if stalled >= 12:
             end = "Blocked · check routes or restore robots"
             break
@@ -121,7 +133,8 @@ def run(source, incidents, algorithm="astar", compare=False):
             break
         occupied = {r["pos"] for r in robots}
         progress = False
-        for r in robots:
+        requests = {}
+        for i,r in enumerate(robots):
             pos, job = r["pos"], r["job"]
             if r["state"] == "maintenance":
                 continue
@@ -165,6 +178,9 @@ def run(source, incidents, algorithm="astar", compare=False):
                 r.update(job=None,state="maintenance")
                 events.append([tick+1,r["code"]+" battery depleted"])
                 continue
+            if planner:
+                requests[i] = goals
+                continue
             step = route(pos, goals, occupied)
             if step is not None:
                 occupied.remove(pos)
@@ -172,9 +188,17 @@ def run(source, incidents, algorithm="astar", compare=False):
                 r["pos"] = step
                 r["battery"] -= 0.5
                 progress = True
+        if planner:
+            before = planner.stats["yields"]
+            for i, dest in planner.step(robots, requests, tick).items():
+                robots[i]["pos"] = dest
+                robots[i]["battery"] -= 0.5
+                progress = True
+            if planner.stats["yields"] > before:
+                events.append([tick+1, "Traffic recovery: robot yielded"])
         stalled = 0 if progress else stalled+1
     return dict(frames=frames, events=events, end=end,
-                navigation=dict(source=graph_source, algorithm=algorithm, visits=visits,
+                navigation=dict(source=graph_source, algorithm=algorithm, **planner.stats) if planner else dict(source=graph_source, algorithm=algorithm, visits=visits,
                                 searches=searches, moves=moves, waits=waits))
 
 

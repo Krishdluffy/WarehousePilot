@@ -72,3 +72,9 @@ In Saved operations, select A* or Dijkstra before loading a shift. The highlight
 
 The local Windows workspace uses StartGraph.cmd and the existing local graph credential file outside Git. For other installations configure NEO4J_URI, NEO4J_USER and NEO4J_PASSWORD. Run python navigation.py once with schema and write privileges to seed the 40x40 WPGridV1 grid and WP_STEP links. The app only reads the graph. No customer data is stored in Neo4j. Cloud deployments without Neo4j use an equivalent in-memory grid. The local bundled service falls back visibly when unavailable. Explicitly configured remote Neo4j connections fail closed. Replanning respects current robot occupancy but does not guarantee deadlock-free multi-agent routing.
 
+
+## Multi-agent routing
+
+The default simulator algorithm is cooperative. A* searches (cell, second) states with a wait action and reverse grid distances. Every second the planner reserves cells and edges up to six seconds ahead. Unplanned robots initially hold their positions. Higher wait ages receive priority and ties rotate. Only the first movement is executed before replanning. Failed robots remain stationary. After repeated waits, a robot can yield into a clear neighboring cell. The dashboard reports waits, yields and moves after extended waits. Fleet paths display the actual next six simulated seconds, which may differ from tentative reservations.
+
+This is prioritized planning, with no guarantee of completeness or global optimality. A blocked layout or repeated traffic configuration can stop the run. Dijkstra and ordinary A* remain selectable for single-agent search comparisons. Test with python -m unittest discover.

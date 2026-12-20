@@ -25,6 +25,14 @@ class SampleTest(TestCase):
                     nav=benchmark['navigation']
                     print(nav)
                     self.assertLess(nav['visits']['astar'],nav['visits']['dijkstra'])
+                print(mode,result['navigation'],result['frames'][-1][0])
+                for a,b in zip(result['frames'],result['frames'][1:]):
+                    steps=set()
+                    for prev,nxt in zip(a[2],b[2]):
+                        x,y=tuple(prev[:2]),tuple(nxt[:2])
+                        self.assertNotIn((y,x),steps)
+                        self.assertLessEqual(abs(x[0]-y[0])+abs(x[1]-y[1]),1)
+                        steps.add((x,y))
                 self.assertEqual(result['end'],'All orders packed')
                 self.assertEqual(result['frames'][-1][0],90 if mode=='Surge' else 30)
                 self.assertTrue(any(r[3]=='charging' for frame in result['frames'] for r in frame[2]))
