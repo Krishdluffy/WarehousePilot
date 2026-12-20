@@ -1,4 +1,7 @@
-﻿import {Account,Identity,request} from './account'
+﻿import {Tracking} from './tracking'
+import {ports as portList} from './ports'
+import {Map as MapIcon} from 'lucide-react'
+import {Account,Identity,request} from './account'
 import {Details} from './details'
 import {useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -40,15 +43,15 @@ function AddShipment(){
  <Dialog.Description>Enter the route and expected arrival date.</Dialog.Description>
  <form onSubmit={e=>{e.preventDefault();save.mutate(new FormData(e.currentTarget))}}>
  {['origin','destination','eta'].map((key,i)=><label key={key}>{['Origin port','Destination port','Expected arrival'][i]}
- <input name={key} type={i===2?'date':'text'} minLength={2} maxLength={80} required placeholder={['Mumbai','Dubai'][i]}/></label>)}
- {save.isError&&<p role="alert">{save.error instanceof TypeError?'Connection lost. Refresh the register before retrying.':save.error.message}</p>}
+ <input list={i===2?undefined:'ports'} name={key} type={i===2?'date':'text'} minLength={2} maxLength={80} required placeholder={['Mumbai','Dubai'][i]}/></label>)}
+ <datalist id="ports">{Object.keys(portList).sort().map(n=><option key={n} value={n}/>)}</datalist>{save.isError&&<p role="alert">{save.error instanceof TypeError?'Connection lost. Refresh the register before retrying.':save.error.message}</p>}
  <div className="flex gap-3 justify-end"><Dialog.Close asChild><Button type="button" variant="outline">Cancel</Button></Dialog.Close><Button disabled={save.isPending}>{save.isPending?'Saving…':'Save shipment'}</Button></div>
  </form></Dialog.Content></Dialog.Portal></Dialog.Root>
 }
 
 function App({user,exit}:{user:{id:number,email:string,role:string},exit:()=>void}){
  const [dark,setDark]=useState(document.documentElement.classList.contains('dark'))
- const [register,setRegister]=useState(false)
+ const [tracking,track]=useState<number|null>(null); const [register,setRegister]=useState(false)
  const [search,setSearch]=useState('')
  const [filter,setFilter]=useState(0)
  const [range,setRange]=useState(7)
@@ -71,21 +74,21 @@ function App({user,exit}:{user:{id:number,email:string,role:string},exit:()=>voi
  const ports=new Map<string,number>()
  rows.forEach(r=>ports.set(r.destination,(ports.get(r.destination)??0)+1))
  const top=[...ports].sort((a,b)=>b[1]-a[1]).slice(0,4)
- function navigate(next:boolean){setRegister(next);setSearch('');setFilter(0)}
+ function navigate(next:boolean){track(null);setRegister(next);setSearch('');setFilter(0)}
  return <>
  <aside><strong><Ship/>FreightPilot</strong>
- <nav><button className={!register?'active':''} onClick={()=>navigate(false)}><LayoutDashboard/>Overview</button>
- <button className={register?'active':''} onClick={()=>navigate(true)}><Boxes/>Shipments</button>
- <a href="/docs" target="_blank"><CodeXml/>API docs<ArrowUpRight/></a></nav>
+ <nav><button className={tracking===null&&!register?'active':''} onClick={()=>navigate(false)}><LayoutDashboard/>Overview</button>
+ <button className={tracking===null&&register?'active':''} onClick={()=>navigate(true)}><Boxes/>Shipments</button>
+ <button className={tracking!==null?'active':''} onClick={()=>track(-1)}><MapIcon/>Tracking map</button><a href="/docs" target="_blank"><CodeXml/>API docs<ArrowUpRight/></a></nav>
  <footer>Private workspace</footer></aside>
  <main>
  <header className="row"><Identity user={user} exit={exit}/>
  <button aria-label="Toggle theme" onClick={()=>{
  document.documentElement.classList.toggle('dark',!dark);localStorage.setItem('theme',dark?'light':'dark');setDark(!dark)
  }}>{dark?<Sun/>:<Moon/>}</button></header>
- <div className="row intro"><div><h1>{register?'Shipments':'Shipment overview'}</h1><p>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><AddShipment/></div>
+ <div className="row intro"><div><h1>{tracking!==null?'Tracking map':register?'Shipments':'Shipment overview'}</h1><p>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><AddShipment/></div>
  {isError&&<div role="alert">Unable to refresh shipments. <button onClick={()=>refetch()}>Retry</button></div>}
- {isPending?<p>Loading shipments…</p>:<>
+ {isPending?<p>Loading shipments…</p>:tracking!==null?<Tracking key={tracking} rows={rows} initial={tracking===-1?undefined:tracking}/>:<>
  {!register&&<>
  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{labels.slice(0,4).map((label,i)=>{
  const Icon=icons[i]
@@ -108,12 +111,13 @@ function App({user,exit}:{user:{id:number,email:string,role:string},exit:()=>voi
  <div className="flex flex-wrap gap-2"><label className="search"><Search/><input aria-label="Search shipments" placeholder="Search ID or port" value={search} onChange={e=>setSearch(e.target.value)}/></label>
  <select aria-label="ETA status" value={filter} onChange={e=>setFilter(+e.target.value)}>{labels.map((l,i)=><option key={l} value={i}>{l}</option>)}</select></div></div>
  <div className="overflow-auto"><table><thead><tr><th>Shipment ID</th><th>Route</th><th>Expected arrival</th><th>Status</th><th>ETA status</th><th>Actions</th></tr></thead>
- <tbody>{visible.map(r=><tr key={r.id}><td><b>{reference(r.id)}</b></td><td><div className="flex items-center gap-3">{r.origin}<ArrowRight/>{r.destination}</div></td><td>{dateText(r.eta)}</td><td className="capitalize">{r.status.replace('_',' ')}</td><td><span className={'badge s'+r.bucket}>{r.bucket===4?'Closed':labels[r.bucket]}</span></td><td><Details row={r}/></td></tr>)}</tbody></table></div>
+ <tbody>{visible.map(r=><tr key={r.id}><td><b>{reference(r.id)}</b></td><td><div className="flex items-center gap-3">{r.origin}<ArrowRight/>{r.destination}</div></td><td>{dateText(r.eta)}</td><td className="capitalize">{r.status.replace('_',' ')}</td><td><span className={'badge s'+r.bucket}>{r.bucket===4?'Closed':labels[r.bucket]}</span></td><td><button className="mr-4 underline" onClick={()=>track(r.id)}>Map</button><Details row={r}/></td></tr>)}</tbody></table></div>
  {!visible.length&&<p className="text-center py-6">{rows.length?'No shipments match your filters.':'Add your first shipment to begin.'}</p>}
  <small>ETA status is based on dates only. Shipment status is updated manually.</small></section></>}
  </main></>
 }
 if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')
 createRoot(document.getElementById('root')!).render(location.protocol==='file:'?<a href="http://127.0.0.1:8010/">Open FreightPilot through the local server</a>:<QueryClientProvider client={client}><Account>{(user,exit)=><App user={user} exit={exit}/>}</Account></QueryClientProvider>)
+
 
 

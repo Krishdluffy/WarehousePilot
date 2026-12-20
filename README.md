@@ -6,6 +6,8 @@ FreightPilot is a shipment register for tracking routes, expected arrivals and s
 
 ## How it works
 
+Select **Explore demo map** on the sign-in page to replay a simulated Mumbai to Dubai voyage without creating an account. Signed-in users can open **Tracking map** or select **Map** beside an individual shipment. The map uses approximate port centers, direct distances in nautical miles and recorded status history. The illustrated connections may cross land. They are unsuitable for navigation. Leaflet and Natural Earth geography via world-atlas run in the browser without sending shipment details to a map provider.
+
 - React, TypeScript and TanStack Query power the searchable register. Recharts groups expected arrivals by date.
 - FastAPI serves the compiled dashboard and REST endpoints from the same origin. Argon2 password hashes and revocable one-hour JWT sessions protect account access.
 - SQLAlchemy and Alembic manage PostgreSQL. Each shipment update and its history snapshot commit in one transaction. Archiving hides the record while preserving its history.

@@ -1,3 +1,4 @@
+﻿import {Preview} from './tracking'
 import {useState, useEffect, type ReactNode} from 'react'
 import {Ship,LogOut,ArrowRight} from 'lucide-react'
 import {useQueryClient} from '@tanstack/react-query'
@@ -18,7 +19,7 @@ export function Account({children}:{children:(user:Profile,exit:()=>void)=>React
  const cache=useQueryClient()
  const [user,setUser]=useState<Profile|null>(null)
  const [loading,setLoading]=useState(true)
- const [signup,setSignup]=useState(false)
+ const [preview,show]=useState(false); const [signup,setSignup]=useState(false)
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
  function reset(){
@@ -44,7 +45,7 @@ export function Account({children}:{children:(user:Profile,exit:()=>void)=>React
  }
  if(loading)return <p className="p-8">Checking session…</p>
  if(user)return children(user,exit)
- return <div className="access">
+ if(preview)return <Preview back={()=>show(false)}/>; return <div className="access">
  <section><div className="flex items-center gap-3 font-bold text-xl"><Ship/>FreightPilot</div>
  <div><small>FREIGHT OPERATIONS</small><h1>Your shipments,<br/>in one place.</h1>
  <p>Plan arrivals, monitor routes and review every update.</p></div>
@@ -71,10 +72,11 @@ export function Account({children}:{children:(user:Profile,exit:()=>void)=>React
  {error&&<p role="alert">{error}</p>}
  <Button disabled={busy}>{busy?'Please wait…':signup?'Create account':'Sign in'}<ArrowRight/></Button>
  <button className="switch" disabled={busy} type="button" onClick={()=>{setSignup(!signup);setError('')}}>{signup?'Already registered? Sign in':'Create account'}</button>
- </form></div></div>
+ <button type="button" className="switch" onClick={()=>show(true)}>Explore demo map →</button></form></div></div>
 }
 
 export function Identity({user,exit}:{user:Profile,exit:()=>void}){
  return <div className="flex items-center gap-3 min-w-0"><span className="truncate max-w-40" title={user.email}>{user.email}</span>
  <b className="capitalize">{user.role}</b><button aria-label="Sign out" title="Sign out" onClick={exit}><LogOut/></button></div>
 }
+
