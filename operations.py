@@ -1,4 +1,4 @@
-﻿"""Persistent, owner-scoped warehouse operations. Demo playback never calls these writes."""
+"""Persistent, owner-scoped warehouse operations. Demo playback never calls these writes."""
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,7 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from auth import private_store
-from models import Base
+from models import Base, User
+from pydantic import EmailStr
 
 DB = Annotated[Session, Depends(private_store)]
 router = APIRouter(prefix="/api/v1/warehouses", tags=["Saved operations"])
@@ -68,6 +69,7 @@ class Name(Schema):
 
 
 class FacilityView(Name):
+    role: str = "administrator"
     id: int
 
 
@@ -118,19 +120,76 @@ def save(db, row):
     return row
 
 
-def owned(warehouse_id: PositiveId, db: DB):
-    if not db.scalar(select(Facility.id).where(
-            Facility.id == warehouse_id, Facility.owner_id == db.info["uid"])):
-        raise HTTPException(404, "Warehouse not found.")
-    return warehouse_id
+class Membership(Base):
+    __tablename__ = "memberships"
+    warehouse_id: Mapped[int] = mapped_column(ForeignKey("facilities.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    role: Mapped[str]
 
 
-Site = Annotated[int, Depends(owned)]
+class Grant(Schema):
+    email: EmailStr
+    account: PositiveId
+    role: Literal["viewer", "operator", "manager"]
+
+
+def require(*roles):
+    def check(warehouse_id: PositiveId, db: DB):
+        uid = db.info["uid"]
+        facility = db.get(Facility, warehouse_id)
+        if facility and facility.owner_id == uid:
+            return warehouse_id
+        member = db.get(Membership, (warehouse_id, uid))
+        if not facility or not member:
+            raise HTTPException(404, "Warehouse not found.")
+        if member.role not in roles:
+            raise HTTPException(403, "Your warehouse role does not permit this action.")
+        return warehouse_id
+    return check
+
+
+Site = Annotated[int, Depends(require("viewer", "operator", "manager"))]
+Operate = Annotated[int, Depends(require("operator", "manager"))]
+Manage = Annotated[int, Depends(require("manager"))]
+Admin = Annotated[int, Depends(require())]
+
+
+@router.get("/{warehouse_id}/members")
+def team(site: Admin, db: DB):
+    rows = db.execute(select(User.id, User.email, Membership.role).join(
+        Membership, Membership.user_id == User.id).where(Membership.warehouse_id == site))
+    return [dict(id=i, email=email, role=role) for i, email, role in rows]
+
+
+@router.put("/{warehouse_id}/members")
+def grant(site: Admin, body: Grant, db: DB):
+    user = db.get(User, body.account)
+    if not user or user.email != body.email.lower() or user.id == db.info["uid"]:
+        raise HTTPException(422, "Check the other account ID and email.")
+    member = db.get(Membership, (site, user.id)) or Membership(warehouse_id=site, user_id=user.id)
+    member.role = body.role
+    save(db, member)
+    return {"id": user.id, "role": member.role}
+
+
+@router.delete("/{warehouse_id}/members/{account}")
+def revoke(site: Admin, account: PositiveId, db: DB):
+    member = db.get(Membership, (site, account))
+    if not member:
+        raise HTTPException(404, "Member not found.")
+    db.delete(member)
+    db.commit()
+    return {"id": account}
 
 
 @router.get("", response_model=list[FacilityView])
 def facilities(db: DB):
-    return db.scalars(select(Facility).where(Facility.owner_id == db.info["uid"]).order_by(Facility.id)).all()
+    uid = db.info["uid"]
+    rows = db.execute(select(Facility, Membership.role).outerjoin(Membership,
+        (Membership.warehouse_id == Facility.id) & (Membership.user_id == uid)
+    ).where((Facility.owner_id == uid) | Membership.role.is_not(None)).order_by(Facility.id))
+    return [dict(id=w.id, name=w.name, role="administrator" if w.owner_id == uid else role)
+            for w, role in rows]
 
 
 @router.post("", status_code=201, response_model=FacilityView)
@@ -145,12 +204,12 @@ def inventory(site: Site, db: DB):
 
 
 @router.post("/{warehouse_id}/products", status_code=201, response_model=StockView)
-def add_product(site: Site, body: NewProduct, db: DB):
+def add_product(site: Manage, body: NewProduct, db: DB):
     return save(db, Product(warehouse_id=site, name=body.name, sku=body.sku.upper(), shelf=body.shelf.upper()))
 
 
 @router.post("/{warehouse_id}/inventory/{product_id}/receive", response_model=StockView)
-def receive(site: Site, product_id: PositiveId, body: StockChange, db: DB):
+def receive(site: Operate, product_id: PositiveId, body: StockChange, db: DB):
     row = db.scalar(update(Product).where(Product.warehouse_id == site, Product.id == product_id)
                     .values(available=Product.available + body.quantity).returning(Product))
     if row is None:
@@ -165,7 +224,7 @@ def orders(site: Site, db: DB):
 
 
 @router.post("/{warehouse_id}/orders", status_code=201, response_model=OrderView)
-def reserve(site: Site, body: NewOrder, db: DB):
+def reserve(site: Operate, body: NewOrder, db: DB):
     qty = body.quantity
     result = db.execute(update(Product).where(
         Product.warehouse_id == site, Product.id == body.product_id, Product.available >= qty
@@ -176,7 +235,7 @@ def reserve(site: Site, body: NewOrder, db: DB):
 
 
 @router.post("/{warehouse_id}/orders/{order_id}/{action}", response_model=OrderView)
-def close_order(site: Site, order_id: PositiveId, action: Literal["cancel", "fulfill"], db: DB):
+def close_order(site: Operate, order_id: PositiveId, action: Literal["cancel", "fulfill"], db: DB):
     # Claim the transition before touching stock. Concurrent retries cannot release units twice.
     row = db.scalar(update(Order).where(
         Order.warehouse_id == site, Order.id == order_id, Order.status == "reserved"
@@ -199,12 +258,12 @@ def robots(site: Site, db: DB):
 
 
 @router.post("/{warehouse_id}/robots", status_code=201, response_model=RobotView)
-def register_robot(site: Site, body: NewRobot, db: DB):
+def register_robot(site: Manage, body: NewRobot, db: DB):
     return save(db, Robot(warehouse_id=site, code=body.code.upper(), battery=body.battery))
 
 
 @router.patch("/{warehouse_id}/robots/{robot_id}", response_model=RobotView)
-def change_state(site: Site, robot_id: PositiveId, body: RobotState, db: DB):
+def change_state(site: Operate, robot_id: PositiveId, body: RobotState, db: DB):
     row = db.scalar(update(Robot).where(Robot.warehouse_id == site, Robot.id == robot_id)
                     .values(status=body.status).returning(Robot))
     if row is None:

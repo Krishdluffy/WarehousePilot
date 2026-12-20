@@ -1,9 +1,9 @@
-﻿import {useState} from 'react'
+import {useState} from 'react'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {request} from './account'
 
 const root='/api/v1/warehouses'
-type Facility={id:number,name:string}
+type Facility={id:number,name:string,role:string}
 type Stock=Facility&{sku:string,shelf:string,available:number,reserved:number}
 type Order={id:number,product_id:number,quantity:number,status:string}
 type Robot={id:number,code:string,battery:number,status:string}
@@ -15,28 +15,34 @@ async function api<T>(path:string,init?:RequestInit):Promise<T>{
  if(!response.ok)throw Error(data.detail||'Request failed.')
  return data
 }
-export function Operations(){
+export function Operations({account,email}:{account:number,email:string}){
  const cache=useQueryClient()
  const [selected,select]=useState(0)
  const [message,notify]=useState('')
  const sites=useQuery({queryKey:['sites'],queryFn:()=>api<Facility[]>('')})
- const id=selected||sites.data?.[0]?.id
+ const site=sites.data?.find(w=>w.id===selected)??sites.data?.[0]
+ const id=site?.id
+ const admin=site?.role==='administrator'
+ const manage=admin||site?.role==='manager'
+ const operate=manage||site?.role==='operator'
  const base='/'+id
  const records=useQuery({queryKey:['records',id],enabled:!!id,queryFn:()=>Promise.all([
    api<Stock[]>(base+'/inventory'),api<Order[]>(base+'/orders'),api<Robot[]>(base+'/robots')
  ])})
+ const team=useQuery({queryKey:['members',id],enabled:admin,queryFn:()=>api<{id:number,email:string,role:string}[]>(base+'/members')})
  const change=useMutation({
    mutationFn:({path,method='POST',body}:Change)=>api<{id:number}>(path,{
      method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
    }),
    onMutate:()=>notify('Saving…'),
-   onError:e=>notify(e.message),
+   onError:e=>{notify(e.message);cache.invalidateQueries({queryKey:['sites']})},
    onSuccess:async(row,{path,form})=>{
      form?.reset()
      if(!path){
        await cache.invalidateQueries({queryKey:['sites']})
        select(row.id)
      }else await cache.invalidateQueries({queryKey:['records',id]})
+     if(path.includes('/members'))await cache.invalidateQueries({queryKey:['members',id]})
      notify('Saved.')
    }
  })
@@ -45,8 +51,8 @@ export function Operations(){
      event.preventDefault()
      const form=event.currentTarget
      const body=Object.fromEntries(Array.from(new FormData(form),([k,v])=>
-       [k,['quantity','product_id','battery'].includes(k)?Number(v):v]))
-     change.mutate({path,form,body})
+       [k,['quantity','product_id','battery','account'].includes(k)?Number(v):v]))
+     change.mutate({path,form,body,method:path.endsWith('/members')?'PUT':'POST'})
    }
  }
  const [items,orders,bots]=records.data??[[],[],[]]
@@ -58,41 +64,58 @@ export function Operations(){
    <section><h2>Warehouse</h2>
     <div className="filters">
     {id&&<select aria-label="Current warehouse" value={id} onChange={e=>{select(+e.target.value);notify('')}}>
-     {sites.data?.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}
+     {sites.data?.map(w=><option key={w.id} value={w.id}>{w.name} #{w.id} ({w.role})</option>)}
     </select>}
     <form onSubmit={submit('')}><input name="name" required maxLength={80} placeholder="New warehouse name"/><button>Create warehouse</button></form>
     </div>
-    <p>Saved to your warehouse account. Demo playback never changes these records.</p>
+    <p>Your account #{account} ? {email}. Share these details directly with the administrator to join a warehouse.</p>
    </section>
    {(sites.isError||records.isError)&&<button onClick={()=>{sites.refetch();if(id)records.refetch()}}>Could not load records. Retry</button>}
    {(sites.isLoading||records.isLoading)&&<p>Loading records…</p>}
-   {records.data&&<div key={id}>
+   {admin&&<section><h2>Team access</h2>
+    <p>Confirm the ID directly with your teammate. Emails are unverified. Viewers can read, operators can process stock and orders and change robot status, and managers can also register products and robots.</p>
+    <form onSubmit={submit(base+'/members')}>
+      <input name="account" required type="number" min="1" placeholder="User ID"/>
+      <input name="email" required type="email" placeholder="Teammate email"/>
+      <select name="role" aria-label="New role"><option>viewer</option><option>operator</option><option>manager</option></select>
+      <button>Grant access</button>
+    </form>
+    {team.isError&&<p>Could not load team members.</p>}
+    {team.data?.map(m=><div key={m.id} className="filters">
+      <span>#{m.id} {m.email}</span>
+      <select aria-label={'Role for '+m.email} value={m.role} onChange={e=>change.mutate({path:base+'/members',method:'PUT',body:{account:m.id,email:m.email,role:e.target.value}})}>
+        <option>viewer</option><option>operator</option><option>manager</option>
+      </select>
+      <button onClick={()=>change.mutate({path:base+'/members/'+m.id,method:'DELETE'})}>Revoke</button>
+    </div>)}
+   </section>}
+   {records.data&&!records.isError&&<div key={id}>
     <section><h2>Products & inventory</h2>
-     <form onSubmit={submit(base+'/products')}>
+     {manage&&<form onSubmit={submit(base+'/products')}>
       <input name="sku" placeholder="SKU" {...code}/><input name="name" placeholder="Product name" required maxLength={80}/>
       <input name="shelf" placeholder="Shelf" {...code}/><button>Add product</button>
-     </form>
+     </form>}
      {!!items.length&&<div className="scroll"><table><thead><tr><th>SKU</th><th>Product</th><th>Shelf</th><th>Available</th><th>Reserved</th><th>Receive stock</th></tr></thead>
       <tbody>{items.map(i=><tr key={i.id}><td>{i.sku}</td><td>{i.name}</td><td>{i.shelf}</td><td>{i.available}</td><td>{i.reserved}</td>
-       <td><form onSubmit={submit(base+'/inventory/'+i.id+'/receive')}><input {...qty}/><button>Receive</button></form></td></tr>)}</tbody>
+       <td>{operate&&<form onSubmit={submit(base+'/inventory/'+i.id+'/receive')}><input {...qty}/><button>Receive</button></form>}</td></tr>)}</tbody>
      </table></div>}
     </section>
     <section><h2>Orders</h2>
-     {items.some(i=>i.available)?<form onSubmit={submit(base+'/orders')}>
+     {!operate?null:items.some(i=>i.available)?<form onSubmit={submit(base+'/orders')}>
        <select aria-label="Order product" name="product_id">{items.filter(i=>i.available).map(i=><option key={i.id} value={i.id}>{i.sku} · {i.name}</option>)}</select>
        <input {...qty}/><button>Reserve order</button>
      </form>:<p>Receive stock to reserve an order.</p>}
      {!!orders.length&&<div className="scroll"><table><thead><tr><th>Order</th><th>SKU</th><th>Units</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody>{orders.map(o=><tr key={o.id}><td>#{o.id}</td><td>{items.find(i=>i.id===o.product_id)?.sku}</td><td>{o.quantity}</td><td>{o.status}</td>
-      <td>{o.status==='reserved'&&<div className="filters">{['Fulfill','Cancel'].map(a=><button key={a} onClick={()=>change.mutate({path:base+'/orders/'+o.id+'/'+a.toLowerCase()})}>{a}</button>)}</div>}</td></tr>)}</tbody>
+      <td>{operate&&o.status==='reserved'&&<div className="filters">{['Fulfill','Cancel'].map(a=><button key={a} onClick={()=>change.mutate({path:base+'/orders/'+o.id+'/'+a.toLowerCase()})}>{a}</button>)}</div>}</td></tr>)}</tbody>
      </table></div>}
     </section>
     <section><h2>Robot fleet</h2>
-     <form onSubmit={submit(base+'/robots')}><input name="code" placeholder="Robot ID" {...code}/>
+     {manage&&<form onSubmit={submit(base+'/robots')}><input name="code" placeholder="Robot ID" {...code}/>
       Battery % <input type="number" name="battery" aria-label="Battery percentage" required min={0} max={100} defaultValue={100}/><button>Register robot</button>
-     </form>
+     </form>}
      {bots.map(r=><div className="filters" key={r.id}><b>{r.code}</b>{r.battery}%
-      <select aria-label={r.code+' status'} value={r.status} onChange={e=>change.mutate({method:'PATCH',path:base+'/robots/'+r.id,body:{status:e.target.value}})}>
+      <select disabled={!operate} aria-label={r.code+' status'} value={r.status} onChange={e=>change.mutate({method:'PATCH',path:base+'/robots/'+r.id,body:{status:e.target.value}})}>
        {['idle','charging','maintenance'].map(state=><option key={state}>{state}</option>)}
       </select></div>)}
     </section>

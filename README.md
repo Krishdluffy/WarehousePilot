@@ -39,3 +39,9 @@ A conflict returns HTTP 409 for insufficient stock, duplicate codes or closed or
 ## Neon
 
 The original Windows workspace reads a Windows-user-encrypted warehouse.neon credential outside Git. Other installations can set WAREHOUSE_DATABASE_URL for the restricted runtime role. The database name must be warehousepilot. Run python migrate.py with WAREHOUSE_MIGRATION_URL set only for the migration process to apply Alembic revisions. Grant the runtime role SELECT on alembic_version, SELECT/INSERT/UPDATE on application tables and USAGE on their sequences. GET /health checks connectivity and reports postgresql or sqlite. The original warehouse.db remains a point-in-time backup. It does not receive subsequent cloud updates.
+
+## Warehouse access
+
+Each creator administers their own warehouse. In Saved operations, verify the other person's account ID and email directly before granting access. Email ownership is not verified. Viewers read stock, orders and robots. Operators also receive stock, process orders and change robot status. Managers also register products and robots. Only the creator can list, grant, change and revoke memberships. Changes apply on subsequent requests. Reload to refresh the dashboard.
+
+Migration wp002 requires SELECT, INSERT, UPDATE and DELETE on memberships for the app role.
