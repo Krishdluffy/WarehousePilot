@@ -1,0 +1,89 @@
+﻿.wp{font:14px/1.45 "Segoe UI",sans-serif;color:#19263e;font-variant-numeric:tabular-nums;background:#f5f7fb;min-height:100dvh}
+.wp aside{background:#121c32;width:222px;padding:26px 15px 14px;display:flex;flex-direction:column;color:#bac6dc}
+.wp main{margin:0 0 0 222px;padding:0;max-width:none}
+.wp .brand,.wp .bar,.wp .heading,.wp b,.wp h2,.wp button,.wp .profile,.wp a,.wp .controls,.wp .filters,.wp .robot span,.wp .metrics span,.wp .inspect,.wp .axis{display:flex;align-items:center;gap:9px}
+.wp .brand{color:white;font-size:19px;letter-spacing:-.6px;font-weight:700;margin:0 6px 44px}
+.wp .brand svg{color:#afa4ff;width:27px;height:27px}
+.wp aside small{font-size:10px;letter-spacing:1.8px;margin-left:12px;color:#91a0bd}
+.wp nav{margin:12px 0 25px;display:grid;gap:5px}
+.wp nav button,.wp aside a{font-weight:500;padding:12px;gap:12px}
+.wp nav button[aria-current]{color:#fff;background:#5747ce}
+.wp aside a{margin-top:auto}
+.wp .profile{border-top:1px solid #334057;padding:18px 4px 4px;margin-top:12px;font-size:12px}
+.wp .profile div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.wp .profile span{border-radius:50%;background:#344667;padding:5px 10px;color:white}
+.wp .bar,.wp .heading,.wp h2,.wp .axis{justify-content:space-between}
+.wp .bar{background:white;padding:20px 3%;border-bottom:1px solid #e2e7f0}
+.wp .bar span,.wp em{background:#f0edff;color:#5946bb;font:600 12px "Segoe UI";border-radius:7px;padding:5px 9px}
+.wp .content{max-width:1550px;margin:auto;padding:24px 3% 40px}
+.wp h1{margin:0;font-size:29px;font-weight:700;letter-spacing:-1px}
+.wp .heading{margin-bottom:21px;flex-wrap:wrap}
+.wp .controls b{font-size:13px;color:#54637b;margin-right:6px}
+.wp .controls button,.wp select,.wp input{background:white;border:1px solid #dfe4ec;border-radius:8px;height:38px;padding:0 10px}
+.wp .controls .primary{background:#5948d8;color:white;padding:0 15px;font-weight:600;border-color:transparent}
+.wp button:hover{filter:brightness(.94)}
+.wp .metrics,.wp .split{display:grid;gap:18px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px}
+.wp .split{grid-template-columns:minmax(0,2.1fr) minmax(280px,1fr)}
+.wp section,.wp .metrics button{background:white;border:1px solid #e1e6ef;border-radius:15px;box-shadow:0 2px 4px #20375e05;min-width:0;overflow:hidden}
+.wp .metrics button{padding:16px 19px;display:grid;text-align:left;gap:4px}
+.wp .metrics span{font-weight:600;color:#516078;font-size:13px}
+.wp .metrics svg,.wp .robot svg{width:30px;height:30px;padding:6px;border-radius:9px;background:#eeeaff;color:#6049d4}
+.wp .metrics button:nth-child(2) svg,.wp .robot:nth-child(3) svg{background:#daf6eb;color:#07866e}
+.wp .metrics button:nth-child(3) svg{background:#e3eeff;color:#376dc1}
+.wp .metrics button:nth-child(4) svg,.wp .robot:nth-child(4) svg{background:#fff1d9;color:#b96609}
+.wp .metrics strong{font-size:29px;line-height:1.25;letter-spacing:-.9px}
+.wp small,.wp p,.wp .axis{font-size:12px;color:#5b6b82}
+.wp section{padding:19px 20px;margin-bottom:16px}
+.wp .split section{margin:0}
+.wp h2{font-size:17px;letter-spacing:-.3px;font-weight:650;margin:0 0 15px}
+.wp section button{color:#5544c9;font-weight:600;font-size:13px}
+.wp .plan{background:#f6f8fc;border:1px solid #e1e6ef;border-radius:10px;overflow:auto}
+.wp .plan svg{display:block;width:100%;height:auto;min-width:490px;max-height:65vh;font:600 13px "Segoe UI";text-anchor:middle}
+.wp .plan g[role]{cursor:pointer}
+.wp .plan g[role]:hover rect:first-child,.wp .plan g[aria-pressed=true] rect:first-child{stroke:#36268f;stroke-width:4}
+.moving{transition:transform .18s linear}
+.wp .inspect{padding-top:15px;color:#53627c;font-size:13px;flex-wrap:wrap}
+.wp .inspect b{color:#28354e}
+.wp section button.robot{width:100%;padding:15px 0;display:grid;text-align:left;color:#273654;font-weight:500;gap:8px}
+.wp .robot+.robot{border-top:1px solid #e6e9f0}
+.wp .robot em{margin-left:auto}
+.wp meter{flex:1;height:11px}
+.wp meter::-webkit-meter-bar{background:#e6ebf4;border:0}
+.wp meter::-webkit-meter-optimum-value{background:#17ad8e;border-radius:6px}
+.wp .scroll{overflow:auto}
+.wp .filters{margin-bottom:14px;flex-wrap:wrap}
+.wp table{width:100%;min-width:0;white-space:nowrap;font-size:13px;border-collapse:collapse}
+.wp td,.wp th{padding:12px 9px;text-align:left;border-bottom:1px solid #edf0f6}
+.wp th{font:600 12px "Segoe UI";color:#62718a;background:#f7f9fc}
+.wp em.Queued{background:#edf1f6;color:#506177}
+.wp em.Completed{background:#daf6eb;color:#096f5d}
+.wp em.Packing{background:#fff1d9;color:#985408}
+.wp .chart{display:flex;align-items:end;height:150px;gap:5px;border-bottom:1px solid #dce3ee;background:repeating-linear-gradient(to top,#edf0f6 0 1px,transparent 1px 32px)}
+.wp .chart div{flex:1}
+.wp .chart b{font-size:11px;justify-content:center}
+.wp .chart i{display:block;background:#7564e6;border-radius:4px 4px 0 0}
+.wp .axis{margin:5px 0 12px}
+@media(max-width:1120px){
+.wp aside{position:static;width:100%;padding:12px 3%;display:grid;grid-template-columns:1fr auto;gap:10px}
+.wp .brand,.wp .profile{margin:0;border:none;padding:0}
+.wp aside small,.wp aside a{display:none}
+.wp .profile div{max-width:150px}
+.wp nav{display:flex;grid-column:1/-1;grid-row:2;margin:0;flex-wrap:wrap}
+.wp nav button{width:auto;padding:8px;font-size:13px;gap:6px}
+.wp main{margin:0}}
+@media(max-width:880px){.wp .split{grid-template-columns:minmax(0,1fr)}.wp .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:590px){
+.wp .profile div,.wp .profile span{display:none}
+.wp .bar{font-size:12px;padding:12px 3%}
+.wp .bar span{font-size:10px}
+.wp .content{padding-top:15px}
+.wp .controls{gap:5px}.wp .controls b{gap:3px;margin:0}
+.wp .controls .primary,.wp .controls button,.wp select{padding:0 7px}
+.wp .metrics{gap:9px}.wp .metrics button{padding:12px}
+.wp .metrics span{font-size:12px;gap:5px}
+.wp section{padding:14px}
+.wp .plan svg{min-width:0}
+.wp nav button{font-size:12px}
+.wp h1{font-size:24px}}
+
+@media(max-width:590px){.wp .content>div:not(.split) > section .plan svg{min-width:640px}.wp .plan:after{content:"Expand for larger labels";display:block;text-align:center;font-size:11px;color:#52617c;padding:5px}.wp .content>div:not(.split) > section .plan:after{content:"Swipe across the floor"}}

@@ -1,54 +1,106 @@
-import {createRoot} from 'react-dom/client'
-import {useState} from 'react'
-import {QueryClient, QueryClientProvider, useQuery} from '@tanstack/react-query'
-import {Warehouse, Bot, Boxes, PackageCheck} from 'lucide-react'
-import {Account, Identity, request} from './account'
+﻿import {createRoot} from 'react-dom/client'
+import {useEffect,useState} from 'react'
+import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query'
+import {Warehouse,LayoutDashboard,Map,Package,Boxes,Bot,ChartNoAxesCombined,LogOut,Play,Pause,RotateCcw,Maximize2,ArrowUpRight,CheckCheck,Clock3,CodeXml} from 'lucide-react'
+import {Account,request} from './account'
+import {Floor} from './floor'
+import {duration,shift,startTick,type Layout} from './shift'
 import './style.css'
+import './dashboard.css'
 
-type Cell = {id:string, kind:'Shelf'|'Robot'|'Packing', x:number, y:number, battery?:number}
-const icons = {Shelf:Boxes, Robot:Bot, Packing:PackageCheck}
-const client = new QueryClient()
-
-function Floor(){
- const [id, select] = useState('R01')
- const {data,isError,refetch} = useQuery<{name:string,cells:Cell[]}>({
-   queryKey:['floor'], queryFn:async()=>{
-     const res=await request('/api/v1/warehouses/preview')
-     if(!res.ok)throw Error()
-     return res.json()
-   }
- })
+const client=new QueryClient()
+const views={'Overview':LayoutDashboard,'Warehouse floor':Map,'Orders':Package,'Inventory':Boxes,'Robot fleet':Bot,'Analytics':ChartNoAxesCombined}
+type View=keyof typeof views
+function Workspace({email,exit}:{email:string,exit:()=>void}){
+ const [page,setPage]=useState<View>('Overview')
+ const [tick,time]=useState(startTick)
+ const [running,run]=useState(false)
+ const [speed,setSpeed]=useState(1)
+ const [selected,pick]=useState('R01')
+ const [query,search]=useState('')
+ const [filter,limit]=useState('All')
+ const {data,isError,refetch}=useQuery<Layout>({queryKey:['floor'],queryFn:async()=>{
+   const response=await request('/api/v1/warehouses/preview')
+   if(!response.ok)throw Error()
+   return response.json()
+ }})
+ const playing=running&&tick<duration
+ useEffect(()=>{
+   if(!playing)return
+   const id=setInterval(()=>time(t=>Math.min(t+1,duration)),1000/speed)
+   return ()=>clearInterval(id)
+ },[playing,speed])
+ function go(p:View,f='All'){setPage(p);limit(f);search('');window.scrollTo(0,0)}
+ function locate(id:string){pick(id);go('Warehouse floor')}
  if(isError)return <button onClick={()=>refetch()}>Floor unavailable. Retry</button>
- if(!data)return <p>Loading floor?</p>
- const selected=data.cells.find(c=>c.id===id)
- return <>
-   <div className="mt-10 mb-5"><small>FACILITY 01 / STATIC PREVIEW</small>
-   <h1>{data.name}</h1><p>Select a shelf, robot or packing station to inspect its position.</p></div>
-   <div className="overflow-auto rounded-2xl">
-    <div className="floor">
-    {data.cells.map(c=>{
-      const Icon=icons[c.kind]
-      return <button key={c.id} aria-label={c.kind+' '+c.id} aria-pressed={id===c.id}
-        className={c.kind} style={{gridRow:c.y,gridColumn:c.x}} onClick={()=>select(c.id)}>
-        <Icon/>{c.id}</button>
-    })}
+ if(!data)return <p>Loading warehouse…</p>
+ const s=shift(data,tick)
+ const home=page==='Overview'
+ const active=s.robots.filter(r=>r.job).length
+ const units=s.inventory.reduce((n,i)=>n+i.units,0)
+ const metrics=[
+   {name:'Open orders',value:s.orders.length-s.done,desc:s.orders.filter(o=>o.status==='Queued').length+' queued',icon:Package,page:'Orders',filter:'Open'},
+   {name:'Completed',value:s.done,desc:'of '+s.orders.length+' orders',icon:CheckCheck,page:'Orders',filter:'Completed'},
+   {name:'Robots picking',value:active+' / '+s.robots.length,desc:'Assigned to shelves',icon:Bot,page:'Robot fleet'},
+   {name:'Stock on hand',value:units.toLocaleString('en-US'),desc:s.low+' low-stock shelves',icon:Boxes,page:'Inventory'}
+ ] as const
+ const match=(text:string)=>text.toLowerCase().includes(query.toLowerCase().trim())
+ const orders=s.orders.filter(o=>match([o.id,o.product,o.robot,o.shelf,o.station].join(' '))&&(filter==='All'||(filter==='Open'?o.status!=='Completed':filter===o.status)))
+ const stock=s.inventory.filter(c=>match(c.id+' '+c.product)&&(filter==='All'||c.units<=10))
+ const clock=(t:number)=>'08:'+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
+ return <div className="wp">
+  <aside><div className="brand"><Warehouse/>WarehousePilot</div>
+   <small>WORKSPACE</small>
+   <nav>{(Object.keys(views) as View[]).map(p=>{const Icon=views[p];return <button key={p} aria-current={page===p?'page':undefined} onClick={()=>go(p)}><Icon/>{p}</button>})}</nav>
+   <a href="/docs" target="_blank" rel="noreferrer"><CodeXml/>API docs <ArrowUpRight/></a>
+   <div className="profile"><span>{email[0].toUpperCase()}</span><div title={email}>{email}</div><button title="Sign out" aria-label="Sign out" onClick={exit}><LogOut/></button></div>
+  </aside>
+  <main>
+   <div className="bar"><b><Warehouse/>{data.name}</b><span>Sample shift · Tab only</span></div>
+   <div className="content">
+    <div className="heading"><h1>{page}</h1>
+     <div className="controls">
+      <b><Clock3/>{clock(tick)}</b>
+      <select aria-label="Playback speed" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[1,2,5].map(n=><option key={n} value={n}>{n}×</option>)}</select>
+      <button title="Reset to start of shift" aria-label="Reset shift" onClick={()=>{run(false);time(0);pick('R01')}}><RotateCcw/></button>
+      <button className="primary" onClick={()=>{if(tick===duration)time(0);run(!playing)}}>{playing?<Pause/>:<Play/>}{playing?'Pause':tick===duration?'Replay':'Run demo'}</button>
+     </div>
+    </div>
+    {(home||page==='Analytics')&&<div className="metrics">{metrics.map(({name,value,desc,icon:Icon,page:p})=>
+      <button key={name} onClick={()=>go(p,name==='Open orders'?'Open':name==='Completed'?'Completed':'All')}><span><Icon/>{name}</span><strong>{value}</strong><small>{desc}</small></button>)}</div>}
+    <div className={home?'split':''}>
+    {(home||page==='Warehouse floor')&&<section>
+      <h2>Warehouse floor {home&&<button aria-label="Expand floor" onClick={()=>go('Warehouse floor')}><Maximize2/></button>}</h2>
+      <Floor s={s} selected={selected} pick={pick}/>
+    </section>}
+    {(home||page==='Robot fleet')&&<section><h2>Robot fleet {home&&<button onClick={()=>go('Robot fleet')}>View all <ArrowUpRight/></button>}</h2>
+     {s.robots.map(r=><button className="robot" key={r.id} onClick={()=>locate(r.id)}>
+      <span><Bot/><b>{r.id}</b><em>{r.job?'Picking':'Idle'}</em></span>
+      <small>{r.job?r.job.id+' · Shelf '+r.job.shelf:'Waiting for next pick'}</small>
+      <span><meter min={0} max={100} value={r.battery}/>{r.battery}%</span>
+     </button>)}
+    </section>}
+    {(home||page==='Orders'||page==='Inventory')&&<section>
+     <h2>{home?'Active orders':page==='Orders'?'Order queue':'Shelf stock'} {home&&<button onClick={()=>go('Orders','Open')}>View open <ArrowUpRight/></button>}</h2>
+     {!home&&<div className="filters"><input aria-label="Search" placeholder="Search by ID or product" value={query} onChange={e=>search(e.target.value)}/>
+      <select aria-label="Filter" value={filter} onChange={e=>limit(e.target.value)}>{(page==='Orders'?['All','Open','Queued','Picking','Packing','Completed']:['All','Low stock']).map(f=><option key={f}>{f}</option>)}</select></div>}
+     <div className="scroll">
+      {page==='Inventory'?<table><thead><tr><th>Shelf</th><th>Product</th><th>Units</th><th>Stock</th></tr></thead><tbody>
+       {stock.map(c=><tr key={c.id}><td><button onClick={()=>locate(c.id)}>{c.id}</button></td><td>{c.product}</td><td>{c.units}</td><td>{c.units<=10?'Low':'In stock'}</td></tr>)}
+      </tbody></table>:<table><thead><tr><th>Order</th><th>Product</th><th>Shelf</th><th>Qty</th><th>Status</th>{!home&&<><th>Robot</th><th>Station</th></>}</tr></thead><tbody>
+       {(home?orders.filter(o=>o.status!=='Completed').slice(0,5):orders).map(o=><tr key={o.id}><td>{o.id}</td><td>{o.product}</td><td><button onClick={()=>locate(o.shelf)}>{o.shelf}</button></td><td>{o.qty}</td><td><em className={o.status}>{o.status}</em></td>{!home&&<><td><button onClick={()=>locate(o.robot)}>{o.robot}</button></td><td>{o.station}</td></>}</tr>)}
+      </tbody></table>}
+      {(page==='Inventory'?!stock.length:home?s.done===54:!orders.length)&&<p>{home?'All orders completed.':'No matches. Try a different filter.'}</p>}
+     </div>
+    </section>}
+    {(home||page==='Analytics')&&<section><h2>Throughput</h2><p>Completed orders per 20 seconds</p>
+      <div className="chart">{s.history.map((v,i)=><div key={i} title={clock(i*20)+' · '+v+' completed'}><b>{v||''}</b><i style={{height:Math.max(2,v*16),opacity:i*20>tick?.18:1}}/></div>)}</div>
+      <div className="axis"><span>08:00</span><span>08:03:40</span></div>
+      <p>{Math.round(s.done/54*100)}% of shift orders fulfilled</p>
+    </section>}
     </div>
    </div>
-   {selected&&<div aria-live="polite" className="mt-4 rounded-xl bg-white border border-slate-200 p-5 flex flex-wrap gap-5">
-     <strong>{selected.kind} {selected.id}</strong>
-     <span>Column {selected.x} ? Row {selected.y}</span>
-     {selected.battery!==undefined&&<span>Battery {selected.battery}%</span>}
-   </div>}
- </>
+  </main>
+ </div>
 }
-
-createRoot(document.getElementById('root')!).render(
- <QueryClientProvider client={client}><Account>{(user,exit)=>
-   <div className="max-w-6xl mx-auto p-5">
-    <div className="flex justify-between items-center gap-4 flex-wrap">
-     <strong className="flex items-center gap-2 text-xl"><Warehouse/>WarehousePilot</strong>
-     <Identity user={user} exit={exit}/>
-    </div>
-    <Floor/>
-   </div>
- }</Account></QueryClientProvider>)
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={client}><Account>{(user,exit)=><Workspace email={user.email} exit={exit}/>}</Account></QueryClientProvider>)
