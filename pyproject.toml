@@ -1,0 +1,23 @@
+[project]
+name = "freightpilot"
+version = "0.4.5"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "fastapi[standard]==0.168.3",
+  "sqlalchemy==2.1.10",
+  "alembic==1.20.1",
+  "psycopg[binary]==3.3.10",
+  "argon2-cffi==25.1.0",
+  "PyJWT==2.15.1",
+  "email-validator==2.3.0",
+  "certifi>=2025.1.31",
+]
+
+[tool.fastapi]
+entrypoint = "main:app"
+
+[tool.setuptools]
+py-modules = ["main", "auth", "cloud", "database", "models"]
+
+[tool.uv]
+package = false
