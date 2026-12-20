@@ -67,3 +67,9 @@ form label{display:block;margin:18px 0}form input{display:block;width:100%;margi
 .prompts button{padding:8px 12px;border-radius:14px;color:var(--accent);background:var(--paper);text-align:left}
 .prompts button:hover{outline:1px solid var(--accent)}
 .copilot form input{flex:1 1 240px;margin:0;padding:12px}
+
+.floor{display:grid;grid-template-columns:repeat(13,1fr);grid-template-rows:repeat(9,54px);min-width:700px;background-color:#10243a;background-image:radial-gradient(#31506a 1px,transparent 1px);background-size:14px 14px}
+.floor button{display:grid;justify-items:center;align-content:center;gap:1px;font:600 12px monospace;color:#e0efff;background:#334e68;border-radius:6px;border:1px solid #587389}
+.floor .Robot{background:#58e3ca;color:#103438;border-radius:24px}
+.floor .Packing{background:#ffc875;color:#452f16}
+.floor button:hover,.floor button[aria-pressed=true]{outline:2px solid white;outline-offset:3px}

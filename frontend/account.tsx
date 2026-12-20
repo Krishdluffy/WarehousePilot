@@ -1,13 +1,11 @@
-﻿import {Planner} from './planner'
-import {Preview} from './tracking'
 import {useState, useEffect, type ReactNode} from 'react'
-import {Ship,LogOut,ArrowRight} from 'lucide-react'
+import {Warehouse,LogOut,ArrowRight} from 'lucide-react'
 import {useQueryClient} from '@tanstack/react-query'
 import {Button} from './button'
 
 type Profile={email:string,role:string,id:number}
 const base='/api/v1/auth/'
-const channel=new BroadcastChannel('freightpilot-session')
+const channel=new BroadcastChannel('warehousepilot-session')
 channel.onmessage=()=>location.reload()
 
 export async function request(input:string,options?:RequestInit){
@@ -20,7 +18,7 @@ export function Account({children}:{children:(user:Profile,exit:()=>void)=>React
  const cache=useQueryClient()
  const [user,setUser]=useState<Profile|null>(null)
  const [loading,setLoading]=useState(true)
- const [planning,plan]=useState(location.hash==='#planner'); const [preview,show]=useState(false); const [signup,setSignup]=useState(false)
+ const [signup,setSignup]=useState(false)
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
  function reset(){
@@ -34,7 +32,7 @@ export function Account({children}:{children:(user:Profile,exit:()=>void)=>React
    fetch(base+'me').then(async res=>{
      if(res.ok)setUser(await res.json())
      else if(res.status!==401)throw Error()
-   }).catch(()=>setError('Cannot reach FreightPilot. Refresh to retry.')).finally(()=>setLoading(false))
+   }).catch(()=>setError('Cannot reach WarehousePilot. Refresh to retry.')).finally(()=>setLoading(false))
    return ()=>window.removeEventListener('expired',expired)
  },[])
  async function exit(){
@@ -45,18 +43,18 @@ export function Account({children}:{children:(user:Profile,exit:()=>void)=>React
    }catch{alert('Sign out failed. Check your connection and retry.')}
  }
  if(loading)return <p className="p-8">Checking session…</p>
- if(planning)return <div className="preview"><div className="row intro"><h1>Route planner</h1><button onClick={()=>{plan(false);history.replaceState(null,"","/")}}>Back to FreightPilot →</button></div><Planner/></div>; if(user)return children(user,exit)
- if(preview)return <Preview back={()=>show(false)}/>; return <div className="access">
- <section><div className="flex items-center gap-3 font-bold text-xl"><Ship/>FreightPilot</div>
- <div><small>FREIGHT OPERATIONS</small><h1>Your shipments,<br/>in one place.</h1>
- <p>Plan arrivals, monitor routes and review every update.</p></div>
+ if(user)return children(user,exit)
+ return <div className="access">
+ <section><div className="flex items-center gap-3 font-bold text-xl"><Warehouse/>WarehousePilot</div>
+ <div><small>FULFILLMENT LAB</small><h1>Explore the<br/>warehouse floor.</h1>
+ <p>Inspect robot positions and storage zones in a sample facility.</p></div>
  <svg viewBox="0 0 420 110" aria-hidden="true">
  <path d="M10 86 Q100 -35 205 58 T408 18" fill="none" stroke="#51dec4" strokeWidth="2" strokeDasharray="6 6"/>
  {[ [10,86],[205,58],[408,18] ].map(([x,y])=><circle key={x} cx={x} cy={y} r="6" fill="#51dec4"/>)}</svg></section>
  <div><form key={String(signup)} onSubmit={async e=>{
    e.preventDefault()
    const data=Object.fromEntries(new FormData(e.currentTarget))
-   if(!data.owner_code)delete data.owner_code
+
    setBusy(true);setError('')
    try{
     const res=await fetch(base+(signup?'register':'login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -66,14 +64,14 @@ export function Account({children}:{children:(user:Profile,exit:()=>void)=>React
    }catch{setError('Connection failed. Try again.')}finally{setBusy(false)}
  }}>
  <h1>{signup?'Create account':'Sign in'}</h1>
- <p>{signup?'Start a private shipment register.':'Access your FreightPilot workspace.'}</p>
+ <p>{signup?'Create your warehouse workspace.':'Access your WarehousePilot workspace.'}</p>
  <label>Email address<input required type="email" name="email" autoComplete="email" placeholder="you@example.com"/></label>
  <label>Password<input required type="password" name="password" minLength={12} maxLength={128} autoComplete={signup?'new-password':'current-password'}/></label>
- {signup&&<><small>Use 12 to 128 characters.</small><details><summary>Import existing shipments as owner</summary><label>One-time owner code<input type="password" name="owner_code" autoComplete="off"/></label></details></>}
+ {signup&&<><small>Use 12 to 128 characters.</small></>}
  {error&&<p role="alert">{error}</p>}
  <Button disabled={busy}>{busy?'Please wait…':signup?'Create account':'Sign in'}<ArrowRight/></Button>
  <button className="switch" disabled={busy} type="button" onClick={()=>{setSignup(!signup);setError('')}}>{signup?'Already registered? Sign in':'Create account'}</button>
- <button type="button" className="switch" onClick={()=>show(true)}>Explore demo map →</button><button type="button" className="switch" onClick={()=>plan(true)}>Try route planner →</button></form></div></div>
+ </form></div></div>
 }
 
 export function Identity({user,exit}:{user:Profile,exit:()=>void}){

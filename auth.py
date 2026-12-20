@@ -10,10 +10,10 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, EmailStr, SecretStr, Field
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from models import User, Shipment
+from models import User
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Accounts"])
 hasher = PasswordHasher()
@@ -21,7 +21,7 @@ dummy = hasher.hash(secrets.token_urlsafe())
 key = os.environ.get("JWT_SECRET") or secrets.token_urlsafe(48)
 if len(key) < 32:
     raise RuntimeError("JWT_SECRET must contain at least 32 characters")
-cookie = "freight_session"
+cookie = "warehouse_session"
 ttl = 3600
 attempts = deque()
 lock = Lock()
@@ -34,7 +34,7 @@ class Credentials(BaseModel):
 
 
 class Registration(Credentials):
-    owner_code: SecretStr | None = None
+    pass
 
 
 def session(request: Request):
@@ -60,7 +60,7 @@ def current(request: Request, db: Store):
     denied = HTTPException(401, "Please sign in.")
     try:
         data = jwt.decode(request.cookies.get(cookie, ""), key, algorithms=["HS256"],
-                          issuer="freightpilot", options={"require":["sub","exp","jti"]})
+                          issuer="warehousepilot", options={"require":["sub","exp","jti"]})
         user = db.get(User, int(data["sub"]))
     except (jwt.InvalidTokenError, ValueError, TypeError):
         raise denied
@@ -81,7 +81,7 @@ def profile(user):
 def sign_in(db, user, response, request):
     user.session_id = secrets.token_hex(24)
     db.commit()
-    token = jwt.encode(dict(sub=str(user.id), jti=user.session_id, iss="freightpilot",
+    token = jwt.encode(dict(sub=str(user.id), jti=user.session_id, iss="warehousepilot",
                             exp=int(time.time()) + ttl), key, algorithm="HS256")
     response.set_cookie(cookie, token, httponly=True, samesite="strict", max_age=ttl,
                         secure=request.url.hostname not in ("localhost","127.0.0.1","testserver"))
@@ -91,21 +91,14 @@ def sign_in(db, user, response, request):
 @router.post("/register", status_code=201, dependencies=[Depends(throttle)])
 def register(data: Registration, request: Request, response: Response, db: Store):
     role = "member"
-    if data.owner_code is not None:
-        expected = request.app.state.owner_code
-        if not expected or not secrets.compare_digest(data.owner_code.get_secret_value().encode(), expected.encode()):
-            raise HTTPException(403, "Invalid owner code.")
-        role = "owner"
     user = User(email=data.email.lower(), password_hash=hasher.hash(data.password.get_secret_value()), role=role)
     db.add(user)
     try:
         db.flush()
-        if role == "owner":
-            db.execute(update(Shipment).where(Shipment.owner_id.is_(None)).values(owner_id=user.id))
         return sign_in(db, user, response, request)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(409, "Email or owner role already registered.")
+        raise HTTPException(409, "Email already registered.")
 
 
 @router.post("/login", dependencies=[Depends(throttle)])
