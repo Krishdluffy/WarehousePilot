@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!main.py
+!monitor.py
+!alerts.py
+!auth.py
+!database.py
+!cloud.py
+!models.py
+!index.html

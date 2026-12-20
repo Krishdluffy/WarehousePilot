@@ -1,4 +1,5 @@
-﻿import {Tracking} from './tracking'
+﻿import {Monitor} from './monitor'
+import {Tracking} from './tracking'
 import {ports as portList} from './ports'
 import {Map as MapIcon} from 'lucide-react'
 import {Account,Identity,request} from './account'
@@ -96,7 +97,7 @@ function App({user,exit}:{user:{id:number,email:string,role:string},exit:()=>voi
  <span className="row">{label}<i><Icon/></i></span><strong>{rows.filter(r=>!i||r.bucket===i).length}</strong>
  <small>{['In the register','Today + next 6 days','7 or more days away','Before today'][i]}</small></button>
  })}</div>
- <div className="charts"><section className="panel"><div className="row"><h2>Expected arrivals</h2><select aria-label="Chart period" value={range} onChange={e=>setRange(+e.target.value)}><option value="7">7 days</option><option value="14">14 days</option></select></div>
+ <Monitor open={track}/><div className="charts"><section className="panel"><div className="row"><h2>Expected arrivals</h2><select aria-label="Chart period" value={range} onChange={e=>setRange(+e.target.value)}><option value="7">7 days</option><option value="14">14 days</option></select></div>
  <ResponsiveContainer width="100%" height={175}><BarChart data={chart} margin={{top:18,right:8}}>
  <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="4 4"/>
  <XAxis dataKey="name" interval="preserveStartEnd" tickLine={false} axisLine={false} fontSize={11}/>
@@ -118,6 +119,7 @@ function App({user,exit}:{user:{id:number,email:string,role:string},exit:()=>voi
 }
 if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')
 createRoot(document.getElementById('root')!).render(location.protocol==='file:'?<a href="http://127.0.0.1:8010/">Open FreightPilot through the local server</a>:<QueryClientProvider client={client}><Account>{(user,exit)=><App user={user} exit={exit}/>}</Account></QueryClientProvider>)
+
 
 
 
