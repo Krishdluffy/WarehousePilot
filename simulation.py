@@ -1,0 +1,181 @@
+"""Deterministic, read-only simulations of saved warehouse backlogs."""
+from collections import deque
+from hashlib import sha256
+import json
+
+from fastapi import APIRouter, HTTPException
+from pydantic import Field
+from sqlalchemy import select
+
+from operations import DB, Site, Schema, FloorPlan, Robot, Order, Product, SampleOrder
+
+router = APIRouter(prefix="/api/v1/warehouses", tags=["Simulation"])
+LIMIT = 1500
+
+
+class Incident(Schema):
+    tick: int = Field(strict=True, ge=0, lt=LIMIT)
+    robot: str = Field(max_length=32)
+    failed: bool
+
+
+class Run(Schema):
+    incidents: list[Incident] = Field(default_factory=list, max_length=20)
+    snapshot: str | None = Field(default=None, max_length=64)
+
+
+def snapshot(site, db):
+    plan = db.get(FloorPlan, site)
+    if not plan:
+        raise HTTPException(422, "Save a floor or generate a sample warehouse first.")
+    cells = plan.layout["cells"]
+    shelves = {c["label"].upper(): [c["x"], c["y"]] for c in cells if c["kind"] == "Shelf"}
+    starts = {c["label"].upper(): [c["x"], c["y"]] for c in cells if c["kind"] == "Robot"}
+    fleet = db.scalars(select(Robot).where(Robot.warehouse_id == site).order_by(Robot.code).limit(17)).all()
+    if not 1 <= len(fleet) <= 16 or any(r.code not in starts for r in fleet):
+        raise HTTPException(422, "Register 1–16 robots and place each matching robot code on the floor.")
+    if not all(any(c["kind"] == kind for c in cells) for kind in ("Charging", "Packing")):
+        raise HTTPException(422, "Place at least one charging station and one packing station.")
+    robots = [dict(code=r.code, pos=starts[r.code], battery=r.battery,
+                   state=r.status, job=None) for r in fleet]
+    rows = db.execute(select(Order, Product, SampleOrder).join(Product, Order.product_id == Product.id)
+                      .outerjoin(SampleOrder, Order.id == SampleOrder.order_id)
+                      .where(Order.warehouse_id == site, Product.warehouse_id == site,
+                             Order.status == "reserved").order_by(Order.id).limit(151)).all()
+    if not 1 <= len(rows) <= 150:
+        raise HTTPException(422, "Use a warehouse with 1–150 reserved orders.")
+    jobs = []
+    for order, product, info in rows:
+        if product.shelf not in shelves:
+            raise HTTPException(422, f"Place shelf {product.shelf} on the saved floor.")
+        jobs.append(dict(id=order.id, shelf=product.shelf, target=shelves[product.shelf],
+                         quantity=order.quantity, priority=info.priority if info else "Normal"))
+    jobs.sort(key=lambda j: ["High","Normal","Low"].index(j["priority"]))
+    return dict(layout=plan.layout, robots=robots, jobs=jobs)
+
+
+def run(source, incidents):
+    layout, jobs = source["layout"], source["jobs"]
+    robots = [dict(r, pos=tuple(r["pos"])) for r in source["robots"]]
+    cells = layout["cells"]
+    def points(kind):
+        return {(c["x"], c["y"]) for c in cells if c["kind"] == kind}
+    walls = points("Shelf") | points("Obstacle") | points("Dispatch")
+    docks, packing = points("Charging"), points("Packing")
+    free = {(x,y) for x in range(layout["width"]) for y in range(layout["height"])} - walls
+    def neighbors(p):
+        x,y = p
+        return [(x-1,y),(x+1,y),(x,y-1),(x,y+1)]
+    edges = {p:[n for n in neighbors(p) if n in free] for p in free}
+
+    def route(start, goals, occupied):
+        queue = deque([(start, None)])
+        seen = {start}
+        while queue:
+            point, first = queue.popleft()
+            if point in goals:
+                return first or point
+            for n in edges[point]:
+                if n not in seen and n not in occupied:
+                    seen.add(n)
+                    queue.append((n,first or n))
+        return None
+
+    targets = [set(neighbors(j["target"])) & free for j in jobs]
+    if not all(targets):
+        raise HTTPException(422, "A shelf has no accessible picking cell.")
+    if any(e.robot not in {r["code"] for r in robots} for e in incidents):
+        raise HTTPException(422, "Unknown robot.")
+    pending = list(range(len(jobs)))
+    frames, events = [], []
+    completed = units = stalled = 0
+    end = "Time limit reached"
+    for tick in range(LIMIT+1):
+        for event in incidents:
+            if event.tick != tick:
+                continue
+            r = next(r for r in robots if r["code"] == event.robot)
+            if r["job"] is not None:
+                pending.append(r["job"])
+                pending.sort()
+                r["job"] = None
+            if not event.failed and r["state"] == "maintenance" and r["battery"] == 0:
+                r["battery"] = 100
+            r["state"] = "maintenance" if event.failed else "idle"
+            events.append([tick, r["code"] + (" offline" if event.failed else " restored")])
+            stalled = 0
+        frames.append([completed, units, [[*r["pos"],r["battery"],r["state"],r["job"]] for r in robots]])
+        if completed == len(jobs):
+            end = "All orders packed"
+            break
+        if stalled >= 12:
+            end = "Blocked · check routes or restore robots"
+            break
+        if tick == LIMIT:
+            break
+        occupied = {r["pos"] for r in robots}
+        progress = False
+        for r in robots:
+            pos, job = r["pos"], r["job"]
+            if r["state"] == "maintenance":
+                continue
+            if job is None:
+                if r["battery"] <= 35 or r["state"] == "charging":
+                    r["state"] = "charging"
+                elif pending:
+                    job = r["job"] = pending.pop(0)
+                    r["state"] = "picking"
+                else:
+                    r["state"] = "idle"
+                    if pos in packing | docks:
+                        step = next((n for n in edges[pos] if n not in occupied | packing | docks), None)
+                        if step:
+                            occupied.remove(pos)
+                            occupied.add(step)
+                            r["pos"] = step
+                            r["battery"] -= 0.5
+                            progress = True
+                    continue
+            state = r["state"]
+            goals = docks if state == "charging" else targets[job] if state == "picking" else packing
+            if pos in goals:
+                if state == "charging":
+                    r["battery"] = min(100,r["battery"]+10)
+                    if r["battery"] == 100:
+                        r["state"] = "idle"
+                elif state == "picking":
+                    r["state"] = "delivering"
+                else:
+                    completed += 1
+                    units += jobs[job]["quantity"]
+                    events.append([tick+1,f'{r["code"]} packed #{jobs[job]["id"]}'])
+                    r.update(job=None,state="idle")
+                progress = True
+                continue
+            if r["battery"] == 0:
+                if job is not None:
+                    pending.append(job)
+                    pending.sort()
+                r.update(job=None,state="maintenance")
+                events.append([tick+1,r["code"]+" battery depleted"])
+                continue
+            step = route(pos, goals, occupied)
+            if step is not None:
+                occupied.remove(pos)
+                occupied.add(step)
+                r["pos"] = step
+                r["battery"] -= 0.5
+                progress = True
+        stalled = 0 if progress else stalled+1
+    return dict(frames=frames, events=events, end=end)
+
+
+@router.post("/{warehouse_id}/simulate")
+def simulate(site: Site, body: Run, db: DB):
+    source = snapshot(site, db)
+    db.rollback()
+    digest = sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()
+    if body.snapshot and body.snapshot != digest:
+        raise HTTPException(409, "Warehouse changed. Load a new shift to continue.")
+    return dict(**source, snapshot=digest, **run(source, body.incidents))
+

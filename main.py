@@ -10,6 +10,7 @@ from storage import database_url
 from auth import router
 from models import Base
 from operations import router as operations_router
+from simulation import router as simulation_router
 from samples import router as sample_router
 from warehouse import router as warehouse_router
 
@@ -33,11 +34,12 @@ async def lifespan(app):
         engine.dispose()
 
 
-app = FastAPI(title="WarehousePilot", version="0.7.0", lifespan=lifespan)
+app = FastAPI(title="WarehousePilot", version="0.8.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(warehouse_router)
 app.include_router(operations_router)
 app.include_router(sample_router)
+app.include_router(simulation_router)
 
 
 @app.get("/", include_in_schema=False)

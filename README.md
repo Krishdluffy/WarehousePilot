@@ -57,3 +57,11 @@ Migration wp003 requires SELECT, INSERT and UPDATE on floor_plans for the runtim
 Saved operations > Generate sample warehouse creates a new persistent warehouse for the signed-in user. POST /api/v1/warehouses/generate accepts a seed from 0 to 999999 and scenario Normal, Surge or Breakdown. Repeated seeds reproduce generated values with the pinned Faker and NumPy versions. Database IDs and warehouse names differ across runs. Each run creates 30 products, matching shelves, five robots and a reserved backlog. Normal and Breakdown have 30 orders, Surge has 90 with clustered arrival times and concentrated demand. Breakdown puts R01 into maintenance. Arrival offsets are historical sample metadata. No scheduled events or automatic robot movements run on saved floors.
 
 Migration wp004 requires SELECT and INSERT on sample_orders for the runtime login.
+
+## Shift simulator
+
+Saved operations > Load shift reads the saved layout and reserved backlog. Existing warehouse members can simulate without write access. One simulated second allows a single grid move per robot. Robots pick adjacent to a shelf and pack at a packing station. High priority orders go first, with order ID as a tiebreaker. All reservations are available at the start. Robot travel costs half a battery percentage point per move. An unassigned robot at 35% or less heads to a dock and recharges ten points per second. A restored depleted robot gets a replacement battery.
+
+POST /api/v1/warehouses/{warehouse_id}/simulate with {} returns a deterministic timeline and snapshot digest. An optional incidents list contains tick, robot and failed fields. Supply the previous snapshot digest when replaying to detect changes. A failure releases the assignment back into the queue. Rewind preserves the timeline, editing the past replaces later incidents, and reset loads current saved records without incidents. No warehouse writes occur. The browser advances playback and discards it on unmount.
+
+Limits per run are 16 robots, 150 reserved orders, 20 incidents and 1500 seconds. Greedy breadth-first routing avoids occupied cells and may stall on constrained layouts. Twelve seconds without progress ends the run. Rates use simulated time. No packing queue duration, dispatch leg or persistent background worker is modeled.

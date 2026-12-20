@@ -1,0 +1,16 @@
+﻿.wp .sim .simbar,.wp .simstats{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}
+.wp .simstats b{flex:1;min-width:130px;background:#eff2fc;border-radius:9px;padding:14px;font-size:15px}
+.wp .sim input[type=range]{width:100%;height:18px;accent-color:#5747ce}
+.wp .sim h3{margin-top:16px;font-weight:600}
+.wp .sim [role=alert]{color:#ad3424;padding:12px 0}
+.sim button:disabled{opacity:.5;cursor:default}
+.simmap{overflow:auto;max-height:62vh;margin-bottom:8px}
+.simmap>div{position:relative;max-width:760px;margin:auto;background:#f1f4f9;border:1px solid #dce2ec;border-radius:8px}
+.simmap span{position:absolute;display:grid;place-items:center;font-size:11px;overflow:hidden;font-weight:600;border:2px solid #f1f4f9;border-radius:7px;background:#cdd8e7}
+.simmap .Robot,.simmap .Offline{color:white;background:#5841ce;border-radius:35%;z-index:1}
+.simmap .Offline{background:#c03b47}
+.simmap .Packing{background:#ffdf90}
+.simmap .Charging{background:#87e7bb}
+.simmap .Dispatch{background:#83ceff}
+.simmap .Obstacle{background:#445369;color:white}
+
