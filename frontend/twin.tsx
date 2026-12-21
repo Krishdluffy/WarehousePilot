@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+﻿import {useEffect,useState} from 'react'
 import {request} from './account'
 import './twin.css'
 
@@ -8,6 +8,9 @@ type Layout={width:number,height:number,cells:Cell[]}
 type Snapshot={snapshot:string,layout:Layout,robots:{code:string}[],orders:number}
 type Replay={layout:Layout,codes:string[],allocation:string,frames:[number,[number,number][]][],
  packed:number,total:number,seconds:number,waits:number,end:string}
+type Candidate={change:string,robots:number,allocation:string,edits:Edit[],packed:number,total:number,
+ seconds:number,waits:number,current:boolean,end:string}
+type Ranking={rows:Candidate[],reason:string,finished:boolean}
 type Pair={baseline:Replay,trial:Replay}
 const same=(a:Edit,b:Edit)=>a.x===b.x&&a.y===b.y
 const kinds=['Robot','Packing','Charging','Obstacle','Remove']
@@ -74,20 +77,24 @@ export function Twin({site}:{site:string}){
  const [tool,choose]=useState('Robot')
  const [demand,scale]=useState(100)
  const [allocation,assign]=useState('priority')
- const [pair,show]=useState<Pair>()
+ const [pair,setPair]=useState<Pair>()
+ const [ranking,rank]=useState<Ranking>()
+ const [goal,setGoal]=useState('fastest')
+ function show(value?:Pair){setPair(value);rank(undefined)}
  const [busy,lock]=useState(false)
  const [error,warn]=useState('')
  function reset(){setEdits([]);scale(100);assign('priority');show(undefined);warn('')}
- async function run(compare:boolean){
+ async function run(compare:boolean,optimize=false){
   lock(true);warn('');show(undefined)
   try{
-   const response=await request('/api/v1/warehouses'+site+'/twin',compare?{
+   const response=await request('/api/v1/warehouses'+site+'/twin'+(optimize?'/optimize':''),compare?{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({snapshot:source?.snapshot,edits,demand,allocation})
+    body:JSON.stringify({snapshot:source?.snapshot,edits,demand,allocation,goal:optimize?goal:undefined})
    }:undefined)
    const data=await response.json()
    if(!response.ok){warn(data.detail||'Unable to run the twin.');return}
-   if(compare)show(data)
+   if(optimize)rank(data)
+   else if(compare)show(data)
    else{reset();load(data)}
   }catch{warn('Twin unavailable. Please retry.')}finally{lock(false)}
  }
@@ -124,6 +131,28 @@ export function Twin({site}:{site:string}){
     <button onClick={()=>run(true)}>{busy?'Calculating...':'Compare shifts'}</button>
     <button onClick={reset}>Reset scenario</button>
    </div>
+   <h3>Scenario optimizer</h3>
+   <p>Test the current fleet and, where feasible, one fewer or one more robot with each allocation method. All runs use your scenario demand and floor edits.</p>
+   <div className="simbar">
+    <label>Optimization goal <select value={goal} onChange={e=>{setGoal(e.target.value);rank(undefined)}}>
+     <option value="fastest">Fastest shift</option><option value="lean">Lean fleet (within 10% of fastest)</option>
+    </select></label>
+    <button onClick={()=>run(true,true)}>Optimize scenarios</button>
+   </div>
+   {ranking&&<div aria-live="polite">
+    <strong>{ranking.finished?'Recommended: '+ranking.rows[0].robots+' robots with '+ranking.rows[0].allocation:'No completed shift'}</strong>
+    <p>{ranking.reason} Tested {ranking.rows.length} configurations. Loading one changes only the draft. Select Compare shifts to replay.</p>
+    <div className="scroll"><table><thead><tr>
+     <th>Rank</th><th>Fleet change</th><th>Robots</th><th>Allocation</th><th>Packed</th><th>Time</th><th>Orders/min</th><th>Waits</th><th>Draft</th>
+    </tr></thead><tbody>{ranking.rows.map((r,i)=><tr key={i}>
+     <td>{i+1}</td><td>{r.change}</td><td>{r.robots}</td><td>{r.allocation}</td>
+     <td>{r.packed}/{r.total}{r.packed<r.total&&' - '+r.end}</td><td>{r.seconds}s</td>
+     <td>{r.packed===r.total&&r.seconds?(60*r.packed/r.seconds).toFixed(1):'-'}</td><td>{r.waits}</td>
+     <td>{r.current?'Current':<button aria-label={'Load rank '+(i+1)} onClick={()=>{
+      setEdits(r.edits);assign(r.allocation);show(undefined);warn('')
+     }}>Load</button>}</td>
+    </tr>)}</tbody></table></div>
+   </div>}
   </fieldset>}
   {error&&<p role="alert">{error}</p>}
   {pair&&<Results pair={pair}/>}

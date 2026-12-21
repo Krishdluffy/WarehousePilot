@@ -13,6 +13,7 @@ from auth import throttle
 from operations import Site, DB, Schema, inventory, orders, robots
 from recovery import Disruption
 from predictions import predictions
+from twin import Search, capture, search
 from simulation import simulate, Run
 from storage import decrypt
 
@@ -35,7 +36,7 @@ class Question(Schema):
 
 
 class Plan(Schema):
-    task: Literal["overview", "inventory", "fleet", "orders", "recovery", "restock", "inspect_robots", "priorities", "help"]
+    task: Literal["overview", "inventory", "fleet", "orders", "recovery", "restock", "inspect_robots", "priorities", "optimize", "lean", "help"]
     incident: Literal["robot", "aisle", "stock", "surge", "packing", "charging"] = "robot"
 
 
@@ -46,7 +47,8 @@ def gemini_plan(question):
     if not key:
         raise ValueError("Missing key")
     model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
-    instruction = ("Classify a warehouse question. Choose recovery for hypothetical "
+    instruction = ("Choose optimize for fleet size or allocation optimization, lean to minimize fleet size. "
+                   "Classify a warehouse question. Choose recovery for hypothetical "
                    "disruptions and select the incident. Choose fleet for robot battery or status. "
                    "Choose restock for demand, stockouts or replenishment advice, inspect_robots for "
                    "maintenance or inspection priorities, priorities for both or an action plan. "
@@ -65,6 +67,10 @@ def gemini_plan(question):
 
 def local_plan(question):
     q = question.lower()
+    if re.search("lean fleet|fewest robots|minimum robots|smallest fleet", q):
+        return Plan(task="lean")
+    if re.search("optimi[sz]|best allocation|fastest shift|how many robots|best fleet", q):
+        return Plan(task="optimize")
     stock = re.search(r"restock|reorder|replenish|run out|stockout|shortage|demand|buy|stock up|stock.*inspect", q)
     fleet = re.search(r"inspect|service|maintenance|repair|robot risk", q)
     if (stock and fleet) or re.search("action plan|decision support|what should i (do|prioritize)", q):
@@ -205,8 +211,23 @@ def recommend(state):
     return dict(lines=lines, trace=trace)
 
 
+def optimize_shift(state):
+    source, digest = capture(state["site"], state["db"])
+    goal = "lean" if state["plan"].task == "lean" else "fastest"
+    report = search(source, Search(snapshot=digest, goal=goal))
+    rows = report["rows"]
+    lines = [f"Saved queue: {rows[0]['total']} orders. Tested {len(rows)} configurations. No changes made.",
+             report["reason"]]
+    for r in rows[:3]:
+        lines.append(f"{r['change']} / {r['robots']} robots / {r['allocation']}: "
+                     f"{r['packed']}/{r['total']} packed in {r['seconds']}s, {r['waits']} waits.")
+    return dict(lines=lines, trace=["Digital twin", "Fleet and allocation search", goal])
+
+
 def route(state):
     task = state["plan"].task
+    if task in ("optimize", "lean"):
+        return "optimize_shift"
     if task in ("restock", "inspect_robots", "priorities"):
         return "forecast"
     return "experiment" if task == "recovery" else "inspect"
@@ -223,7 +244,8 @@ def build_graph():
     graph.add_conditional_edges("classify", route)
     graph.add_edge("forecast", "recommend")
     graph.add_edge("recommend", END)
-    for node in ("experiment", "inspect"):
+    graph.add_node("optimize_shift", optimize_shift)
+    for node in ("experiment", "inspect", "optimize_shift"):
         graph.add_edge(node, END)
     return graph.compile()
 

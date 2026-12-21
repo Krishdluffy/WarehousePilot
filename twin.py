@@ -97,3 +97,86 @@ def compare(site: Site, body: Trial, db: DB):
     trial = scenario(source, body)
     return dict(snapshot=digest, baseline=replay(source, "priority"),
                 trial=replay(trial, body.allocation))
+
+
+class Search(Trial):
+    goal: Literal["fastest", "lean"] = "fastest"
+
+
+def alternatives(base, edits):
+    """Explore one smaller fleet and one demand-aware robot placement."""
+    yield "Current fleet", edits
+    if len(edits) >= 16:
+        return
+    touched = {(e.x, e.y) for e in edits}
+    fleet = base["robots"]
+    removable = [r for r in fleet if tuple(r["pos"]) not in touched]
+    if len(fleet) > 1 and removable:
+        bot = min(removable, key=lambda r: (r["state"] != "maintenance", r["battery"], r["code"]))
+        x, y = bot["pos"]
+        yield "Remove " + bot["code"], edits + [Change(x=x, y=y, kind="Remove")]
+    if len(fleet) >= 16:
+        return
+    layout = base["layout"]
+    occupied = {(c["x"], c["y"]) for c in layout["cells"]} | touched
+    options = [(x, y) for y in range(layout["height"]) for x in range(layout["width"])
+               if (x, y) not in occupied]
+    if options:
+        def distance(point):
+            x, y = point
+            return sum(abs(x-j["target"][0]) + abs(y-j["target"][1]) for j in base["jobs"])
+
+        x, y = min(options, key=distance)
+        yield f"Add at ({x}, {y})", edits + [Change(x=x, y=y, kind="Robot")]
+
+
+def rank(rows, goal):
+    complete = [r for r in rows if r["packed"] == r["total"]]
+    fastest = min((r["seconds"] for r in complete), default=0)
+
+    def score(r):
+        if r["packed"] < r["total"]:
+            return 2, -r["packed"], r["waits"], r["robots"]
+        if goal == "lean" and 10*r["seconds"] <= 11*fastest:
+            return 0, r["robots"], r["seconds"], r["waits"]
+        return 1, r["seconds"], r["robots"], r["waits"]
+
+    return sorted(rows, key=score)
+
+
+def search(source, body):
+    base = scenario(source, body)
+    graph_cache = {}
+    rows = []
+    for change, edits in alternatives(base, body.edits):
+        candidate = base if edits == body.edits else scenario(source, body.model_copy(update={"edits": edits}))
+        for policy in ("priority", "hungarian", "ortools"):
+            shift = run(candidate, [], "cooperative", allocation=policy, graph_cache=graph_cache)
+            stats = metrics(shift, len(candidate["jobs"]))
+            rows.append(dict(**stats, change=change, edits=edits, allocation=policy,
+                             robots=len(candidate["robots"]),
+                             current=edits == body.edits and policy == body.allocation))
+    ranked = rank(rows, body.goal)
+    winner = ranked[0]
+    current = next(r for r in rows if r["current"])
+    finished = winner["packed"] == winner["total"]
+    if not finished:
+        reason = "No tested configuration finished the queue. Check blocked routes and robot availability."
+    else:
+        reason = ("Fewest robots within 10% of the fastest completed shift."
+                  if body.goal == "lean" else "Fastest completed shift among tested configurations.")
+        if current["packed"] == current["total"]:
+            delta = winner["seconds"] - current["seconds"]
+            reason += (f" {abs(delta)}s {'slower' if delta > 0 else 'faster'} than your scenario."
+                       if delta else " Same completion time as your scenario.")
+        else:
+            reason += " Your starting scenario did not finish."
+    return dict(rows=ranked, finished=finished, reason=reason, goal=body.goal)
+
+
+@router.post("/optimize")
+def optimize(site: Site, body: Search, db: DB):
+    source, digest = capture(site, db)
+    if digest != body.snapshot:
+        raise HTTPException(409, "Warehouse changed. Reload the twin before optimizing.")
+    return search(source, body)

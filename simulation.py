@@ -62,7 +62,7 @@ def snapshot(site, db):
     return dict(layout=plan.layout, robots=robots, jobs=jobs)
 
 
-def run(source, incidents, algorithm="astar", compare=False, allocation="priority", disruption=None, policy=None):
+def run(source, incidents, algorithm="astar", compare=False, allocation="priority", disruption=None, policy=None, graph_cache=None):
     layout, jobs = source["layout"], source["jobs"]
     robots = [dict(r, pos=tuple(r["pos"])) for r in source["robots"]]
     cells = layout["cells"]
@@ -71,7 +71,14 @@ def run(source, incidents, algorithm="astar", compare=False, allocation="priorit
     walls = points("Shelf") | points("Obstacle") | points("Dispatch")
     docks, packing = points("Charging"), points("Packing")
     free = {(x,y) for x in range(layout["width"]) for y in range(layout["height"])} - walls
-    edges, graph_source = network(free)
+    # A scenario search shares one validated graph across identical walkable grids.
+    if graph_cache is None:
+        edges, graph_source = network(free)
+    else:
+        key = frozenset(free)
+        if key not in graph_cache:
+            graph_cache[key] = network(free)
+        edges, graph_source = graph_cache[key]
     planner = Planner(edges) if algorithm == "cooperative" else None
     visits = {algorithm: 0}
     if compare:

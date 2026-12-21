@@ -39,7 +39,7 @@ async def lifespan(app):
         engine.dispose()
 
 
-app = FastAPI(title="WarehousePilot", version="0.18.0", lifespan=lifespan)
+app = FastAPI(title="WarehousePilot", version="0.19.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(warehouse_router)
 app.include_router(operations_router)

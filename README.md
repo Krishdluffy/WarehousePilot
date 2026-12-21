@@ -149,3 +149,13 @@ The twin is a point-in-time copy of saved simulation inputs. It does not stream 
 - Choose priority, Hungarian or OR-Tools allocation. Compare packed orders, waits and completion times. Compare throughput when workloads differ. An unfinished shift is never marked faster. Playback uses one clock and freezes each shift at its final frame.
 
 GET /api/v1/warehouses/{warehouse_id}/twin loads the scoped snapshot. POST to the same path with its snapshot digest, demand percentage, allocation and edits. The server reconstructs the source and rejects stale snapshots with HTTP 409. Neither route changes warehouse records. Reloading discards edits and refreshes the snapshot. Run `python -m unittest test_twin` to verify isolation, validation, baseline parity and fleet changes.
+
+## Step 19 — Scenario optimization
+
+In **Saved operations → Digital twin & what-if analysis**, load the twin, choose a demand level and any floor edits, then select **Optimize scenarios**. The current row represents that draft. Load a ranked result to replace the draft and select Compare shifts to replay it against the original saved warehouse. No operational data changes.
+
+POST /api/v1/warehouses/{warehouse_id}/twin/optimize takes the same fields as the twin comparison plus goal (fastest or lean). The search runs priority, Hungarian and OR-Tools allocation on identical orders with cooperative A*. It tests the draft fleet and up to two adjacent sizes. It removes a robot under maintenance first, otherwise the lowest charge, and places one fully charged robot at the empty tile with the lowest summed Manhattan distance to requested shelves. Existing draft edits are preserved. Fleet, space and edit limits can reduce the search below nine runs.
+
+Fastest minimizes completion time, breaking ties by smaller fleet then fewer waits. Lean minimizes fleet size among completed shifts within 10% of the best time, then time and waits. Unfinished runs rank last. No winner is recommended if none finish. Results describe this bounded simulation search, not guaranteed global optima or physical throughput.
+
+The AI assistant can also optimize the saved queue with “Optimize my fleet for the fastest shift” or “Find a lean fleet”. Gemini (optional) or local rules classify the request. LangGraph invokes the same simulation search on the server and reports the top three. Use the twin controls for custom draft demand and layout changes.
