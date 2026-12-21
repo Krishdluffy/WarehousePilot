@@ -118,3 +118,14 @@ Open **Saved operations**, select or generate a warehouse, and find **AI assista
 The authenticated endpoint POST /api/v1/warehouses/{warehouse_id}/assistant/ask accepts `{"question":"Warehouse overview","gemini":false}`. LangGraph routes each question to scoped stock, fleet and order queries or a recovery experiment. The experiment starts a simulated disruption at tick zero with a default duration of 60 seconds and ranks the existing recovery policies. Results describe saved data or a simulated shift. The assistant cannot modify records or control a running shift.
 
 Local keyword routing is the default. Set GEMINI_API_KEY on the server to enable optional Gemini planning (GEMINI_MODEL defaults to gemini-3.1-flash-lite). Each opted-in request sends the question to Google with a fixed classification prompt and schema. Never include sensitive details in a prompt. The server builds the answer from its own tools and labels local fallback when Gemini is unavailable. Run `python -m unittest test_assistant` to check routing, isolation and fallback without using quota.
+
+## Step 16 — Predictive analytics
+
+In **Saved operations**, select a warehouse and scroll below the assistant. Switch between 7 and 14 days to see projected demand, the first day cumulative demand reaches available stock, and the extra whole units needed over the horizon. No receipts are assumed. Reserved stock is already excluded from availability.
+
+GET /api/v1/warehouses/{warehouse_id}/predictions?days=7 accepts 1–14 days for authorized warehouse members. It never writes records or calls Gemini. Both models use NumPy and reproducible synthetic scenarios. They should not be used for real purchasing or servicing decisions.
+
+- Demand uses SKU-seeded Poisson counts with weekday effects, trend and an intensity adjustment for current reservations. A pooled ridge regression uses lagged demand and rolling averages. The last 14 of 84 days are held out for recursive evaluation against a repeating-week baseline, then the model is refit on all days.
+- Next-shift maintenance risk uses saved battery charge and simulated hours and vibration seeded by robot code. A logistic regression learns from 2,400 generated shift outcomes. Brier scores on 600 held-out shifts compare it with a constant training-set event rate. Robots already under maintenance receive no prediction.
+
+Run `python -m unittest test_predictions` for access, reproducibility, horizon, empty warehouse and read-only checks.

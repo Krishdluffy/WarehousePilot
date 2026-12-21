@@ -1,3 +1,4 @@
+import {Predictions} from './predictions'
 import {Jobs} from './jobs'
 import {LiveShift} from './live'
 import {Simulator} from './simulator'
@@ -108,6 +109,7 @@ export function Operations({account,email}:{account:number,email:string}){
    </section>}
    {records.data&&!records.isError&&<div key={id}>
     <Assistant site={base}/>
+    <Predictions id={Number(id)} revision={records.dataUpdatedAt}/>
     <Jobs site={base} control={operate}/>
     <LiveShift site={base} control={operate}/>
     <Simulator site={base}/>
