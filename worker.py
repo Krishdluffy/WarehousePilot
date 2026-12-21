@@ -137,11 +137,11 @@ def relay():
     return len(ids)
 
 
-def dispatch(consumer):
+def dispatch(consumer=None):
     print("WarehousePilot dispatcher active. Ctrl+C stops polling.",flush=True)
     last_work = time.monotonic()
     idle = int(os.getenv("WAREHOUSE_IDLE_SECONDS","1800"))
-    while consumer.poll() is None:
+    while consumer is None or consumer.poll() is None:
         if idle and time.monotonic()-last_work > idle:
             print("Idle timeout. Restart StartWorker.cmd to process more jobs.",flush=True)
             return

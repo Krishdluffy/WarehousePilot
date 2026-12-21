@@ -1,0 +1,39 @@
+name: Compose integration
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: compose.yaml:compose.graph.yaml
+      COMPOSE_PROJECT_NAME: wp-integration
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create isolated local credentials
+        run: |
+          python3 init_stack.py
+          while IFS='=' read -r name value; do echo "::add-mask::$value"; done < .env.compose
+          docker compose --env-file .env.compose config -q
+      - name: Build the application and run Linux tests
+        run: |
+          docker compose --env-file .env.compose build api
+          docker build --target tests .
+      - name: Start isolated services
+        run: docker compose --env-file .env.compose up -d --wait --wait-timeout 300
+      - name: Check public port and service integration
+        run: |
+          curl -fsS http://127.0.0.1:8021/health
+          docker compose --env-file .env.compose exec -T api python - < deploy/smoke.py
+      - name: Diagnose a failed start
+        if: failure()
+        run: |
+          docker compose --env-file .env.compose ps -a
+          docker compose --env-file .env.compose logs --tail 30 migrate seed api dispatcher worker neo4j
+      - name: Clean up disposable runner volumes
+        if: always()
+        run: docker compose --env-file .env.compose down -v --remove-orphans

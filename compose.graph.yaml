@@ -1,0 +1,37 @@
+x-graph: &graph
+  NEO4J_URI: bolt://neo4j:7687
+  NEO4J_PASSWORD: ${WP_GRAPH_PASSWORD:?Run init_stack.py}
+services:
+  neo4j:
+    image: neo4j:5.26-community
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      NEO4J_AUTH: neo4j/${WP_GRAPH_PASSWORD:?Run init_stack.py}
+      NEO4J_server_memory_heap_initial__size: 128m
+      NEO4J_server_memory_heap_max__size: 256m
+      NEO4J_server_memory_pagecache_size: 64m
+    volumes: [graph:/data]
+    healthcheck:
+      test: [CMD-SHELL, 'cypher-shell -a bolt://localhost:7687 -u neo4j -p "$${NEO4J_AUTH#neo4j/}" "RETURN 1"']
+      interval: 10s
+      timeout: 15s
+      retries: 20
+  seed:
+    image: warehousepilot:0.21.0
+    pull_policy: never
+    command: [python, -c, "from navigation import seed; seed()"]
+    networks: [backend]
+    environment: *graph
+    depends_on:
+      neo4j: {condition: service_healthy}
+  worker:
+    environment: *graph
+    depends_on:
+      seed: {condition: service_completed_successfully}
+  api:
+    environment: *graph
+    depends_on:
+      seed: {condition: service_completed_successfully}
+volumes:
+  graph:

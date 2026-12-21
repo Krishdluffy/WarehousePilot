@@ -31,6 +31,9 @@ def database_url(folder):
     if folder == Path(__file__).resolve().parent:
         if os.getenv("WAREHOUSE_DATABASE_URL"):
             return neon(os.environ["WAREHOUSE_DATABASE_URL"])
+        if os.getenv("WP_STACK_PASSWORD"):
+            return URL.create("postgresql+psycopg", username="wp_app", password=os.environ["WP_STACK_PASSWORD"],
+                              host="postgres", database="warehousepilot", query={"connect_timeout": "10"})
         path = folder.parent.parent / "work" / "warehouse.neon"
         if path.exists():
             return protected(path)

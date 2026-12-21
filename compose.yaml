@@ -1,0 +1,115 @@
+name: warehousepilot
+x-app: &app
+  image: warehousepilot:0.21.0
+  pull_policy: never
+  init: true
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+  networks: [backend]
+x-queue: &queue
+  WP_STACK_PASSWORD: ${WP_STACK_PASSWORD:?Run init_stack.py}
+  WAREHOUSE_AMQP_URL: amqp://warehouse:${WP_RABBIT_PASSWORD:?Run init_stack.py}@rabbitmq:5672//
+x-ready: &ready
+  postgres: {condition: service_healthy}
+  migrate: {condition: service_completed_successfully}
+  rabbitmq: {condition: service_healthy}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: warehousepilot
+      POSTGRES_PASSWORD: ${WP_ADMIN_PASSWORD:?Run init_stack.py}
+    volumes: [db:/var/lib/postgresql/data]
+    networks: [backend]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, warehousepilot]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${WP_REDIS_PASSWORD:?Run init_stack.py}
+    command: [sh, -ec, 'exec redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"']
+    volumes: [playback:/data]
+    networks: [backend]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: warehouse
+      RABBITMQ_DEFAULT_PASS: ${WP_RABBIT_PASSWORD:?Run init_stack.py}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    volumes: [queue:/var/lib/rabbitmq]
+    networks: [backend]
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, check_port_connectivity]
+      interval: 10s
+      timeout: 8s
+      retries: 15
+      start_period: 20s
+  migrate:
+    <<: *app
+    restart: "no"
+    command: [python, stack_migrate.py]
+    environment:
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:?Run init_stack.py}
+      WP_STACK_PASSWORD: ${WP_STACK_PASSWORD:?Run init_stack.py}
+    depends_on:
+      postgres: {condition: service_healthy}
+  api:
+    <<: *app
+    build: .
+    networks: [backend, edge]
+    ports: ["127.0.0.1:8021:8020"]
+    environment:
+      WP_STACK_PASSWORD: ${WP_STACK_PASSWORD:?Run init_stack.py}
+      WAREHOUSE_REDIS_URL: redis://:${WP_REDIS_PASSWORD:?Run init_stack.py}@redis:6379/0
+      JWT_SECRET: ${WP_SIGNING_KEY:?Run init_stack.py}
+      WP_METRICS_TOKEN: ${WP_SCRAPE_KEY:?Run init_stack.py}
+      GEMINI_API_KEY: ${WP_STACK_GEMINI_KEY:-}
+      APP_ORIGIN: http://127.0.0.1:8021,http://localhost:8021
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8020/health', timeout=4)"]
+      interval: 15s
+      timeout: 6s
+      retries: 6
+      start_period: 20s
+  worker:
+    <<: *app
+    command: [python, -m, celery, -A, 'worker:queue', worker, --pool=solo, --concurrency=1, --without-mingle, --without-gossip, --loglevel=WARNING]
+    environment: *queue
+    depends_on: *ready
+    stop_grace_period: 60s
+  dispatcher:
+    <<: *app
+    command: [python, -c, "from worker import dispatch; dispatch()"]
+    environment:
+      <<: *queue
+      WAREHOUSE_IDLE_SECONDS: "0"
+    depends_on: *ready
+
+networks:
+  edge: {}
+  backend:
+    internal: true
+volumes:
+  db:
+  queue:
+  playback:

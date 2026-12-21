@@ -21,7 +21,7 @@ dummy = hasher.hash(secrets.token_urlsafe())
 key = os.environ.get("JWT_SECRET") or secrets.token_urlsafe(48)
 if len(key) < 32:
     raise RuntimeError("JWT_SECRET must contain at least 32 characters")
-cookie = "warehouse_session"
+cookie = "warehouse_stack" if os.getenv("WP_STACK_PASSWORD") else "warehouse_session"
 ttl = 3600
 attempts = deque()
 lock = Lock()
