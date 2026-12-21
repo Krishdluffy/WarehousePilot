@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import create_engine, text
 from storage import database_url
+from assistant import router as assistant_router
 from auth import router
 from models import Base
 from operations import router as operations_router
@@ -36,7 +37,7 @@ async def lifespan(app):
         engine.dispose()
 
 
-app = FastAPI(title="WarehousePilot", version="0.14.0", lifespan=lifespan)
+app = FastAPI(title="WarehousePilot", version="0.15.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(warehouse_router)
 app.include_router(operations_router)
@@ -44,6 +45,7 @@ app.include_router(sample_router)
 app.include_router(simulation_router)
 app.include_router(live_router)
 app.include_router(jobs_router)
+app.include_router(assistant_router)
 
 
 @app.get("/", include_in_schema=False)

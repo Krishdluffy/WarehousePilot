@@ -107,6 +107,7 @@ export function Operations({account,email}:{account:number,email:string}){
     </div>)}
    </section>}
    {records.data&&!records.isError&&<div key={id}>
+    <Assistant site={base}/>
     <Jobs site={base} control={operate}/>
     <LiveShift site={base} control={operate}/>
     <Simulator site={base}/>
@@ -145,3 +146,37 @@ export function Operations({account,email}:{account:number,email:string}){
  </div>
 }
 
+
+type Report={mode:string,trace:string[],lines:string[]}
+
+function Assistant({site}:{site:string}){
+ const [question,setQuestion]=useState('Warehouse overview')
+ const [gemini,setGemini]=useState(false)
+ const ask=useMutation({
+   mutationFn:()=>api<Report>(site+'/assistant/ask',{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({question,gemini})
+   }),retry:false,onSettled:()=>setGemini(false)
+ })
+ return <section className="sim" aria-label="AI assistant">
+   <h2>AI assistant</h2>
+   <p>Explore saved records or test a disruption without changing your warehouse.</p>
+   <div className="filters">
+    {['Warehouse overview','Lowest stock','Robot batteries','Reserved orders','What if an aisle is blocked?'].map(q=>
+     <button key={q} disabled={ask.isPending} onClick={()=>{setQuestion(q);ask.reset()}}>{q}</button>)}
+   </div>
+   <form onSubmit={e=>{e.preventDefault();ask.mutate()}}>
+    <input style={{flex:1,minWidth:0}} aria-label="Warehouse question" value={question} maxLength={500}
+     disabled={ask.isPending} onChange={e=>{setQuestion(e.target.value);ask.reset()}}/>
+    <button disabled={ask.isPending||question.trim().length<2}>{ask.isPending?'Checking...':'Ask assistant'}</button>
+   </form>
+   <label><input type="checkbox" style={{width:'auto'}} checked={gemini} disabled={ask.isPending}
+    onChange={e=>{setGemini(e.target.checked);ask.reset()}}/> Use Gemini for this question</label>
+   <p>When enabled, Google receives your question. Leave out sensitive details. Saved records stay on the server.</p>
+   <div aria-live="polite">
+    {ask.isError&&<p role="alert">{ask.error.message}</p>}
+    {ask.data&&<><strong>{[ask.data.mode,...ask.data.trace].join(' / ')}</strong>
+     {ask.data.lines.map((line,i)=><p key={i}>{line}</p>)}</>}
+   </div>
+ </section>
+}

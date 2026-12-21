@@ -15,12 +15,16 @@ def neon(raw):
 
 
 def protected(path):
+    return neon(decrypt(path))
+
+
+def decrypt(path):
     script = """Add-Type -AssemblyName System.Security
 $b=[Convert]::FromBase64String([Console]::ReadLine())
 [Console]::WriteLine([Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Unprotect($b,$null,'CurrentUser')))"""
     out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
                          input=base64.b64encode(path.read_bytes())+b"\n", capture_output=True, check=True)
-    return neon(base64.b64decode(out.stdout).decode())
+    return base64.b64decode(out.stdout).decode()
 
 
 def database_url(folder):

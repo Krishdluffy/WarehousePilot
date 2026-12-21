@@ -110,3 +110,11 @@ Run python -m unittest discover for small exact solver checks and seed-42 scenar
 In Saved operations, load a private shift, pause or scrub to the desired time, and choose a disruption. Compare recovery replays the best of three dispatch policies from that second onward. The simulator ranks runs by most orders packed, then least elapsed time, then fewest robot waits. The original shift is a separate reference. The comparison never commits operational changes.
 
 POST /api/v1/warehouses/{id}/simulate accepts a disruption object with kind (robot, aisle, stock, surge, packing or charging), tick, optional target and duration (5 to 300 seconds). Aisle selection uses upcoming baseline traffic. A surge adds up to 20 urgent synthetic orders for the rest of the shift. Other disruptions expire automatically. One disruption per experiment is supported. Reset before running another or using manual failures.
+
+## Step 15 — Warehouse assistant
+
+Open **Saved operations**, select or generate a warehouse, and find **AI assistant** above the jobs panel. Try “Robot batteries” or “What if an aisle is blocked?”
+
+The authenticated endpoint POST /api/v1/warehouses/{warehouse_id}/assistant/ask accepts `{"question":"Warehouse overview","gemini":false}`. LangGraph routes each question to scoped stock, fleet and order queries or a recovery experiment. The experiment starts a simulated disruption at tick zero with a default duration of 60 seconds and ranks the existing recovery policies. Results describe saved data or a simulated shift. The assistant cannot modify records or control a running shift.
+
+Local keyword routing is the default. Set GEMINI_API_KEY on the server to enable optional Gemini planning (GEMINI_MODEL defaults to gemini-3.1-flash-lite). Each opted-in request sends the question to Google with a fixed classification prompt and schema. Never include sensitive details in a prompt. The server builds the answer from its own tools and labels local fallback when Gemini is unavailable. Run `python -m unittest test_assistant` to check routing, isolation and fallback without using quota.
