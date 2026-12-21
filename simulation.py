@@ -1,5 +1,6 @@
 """Deterministic, read-only simulations of saved warehouse backlogs."""
 from typing import Literal
+from recovery import Disruption, apply, evaluate
 from allocation import Allocator
 from cooperative import Planner
 from navigation import network, neighbors, shortest
@@ -23,6 +24,7 @@ class Incident(Schema):
 
 
 class Run(Schema):
+    disruption: Disruption | None = None
     allocation: Literal["priority","hungarian","ortools"] = "priority"
     algorithm: Literal["astar", "dijkstra", "cooperative"] = "cooperative"
     compare: bool = False
@@ -60,7 +62,7 @@ def snapshot(site, db):
     return dict(layout=plan.layout, robots=robots, jobs=jobs)
 
 
-def run(source, incidents, algorithm="astar", compare=False, allocation="priority"):
+def run(source, incidents, algorithm="astar", compare=False, allocation="priority", disruption=None, policy=None):
     layout, jobs = source["layout"], source["jobs"]
     robots = [dict(r, pos=tuple(r["pos"])) for r in source["robots"]]
     cells = layout["cells"]
@@ -97,12 +99,39 @@ def run(source, incidents, algorithm="astar", compare=False, allocation="priorit
     if any(e.robot not in {r["code"] for r in robots} for e in incidents):
         raise HTTPException(422, "Unknown robot.")
     allocator = Allocator(edges, targets, packing, docks, jobs, allocation) if allocation!="priority" else None
-    pending = list(range(len(jobs)))
+    extra = disruption["extra"] if disruption else 0
+    pending = list(range(len(jobs)-extra))
+    held = []
+    base_edges, base_targets = edges, targets
+    base_docks, base_packing = docks, packing
+    outage = False
     frames, events = [], []
     completed = units = stalled = 0
     repeats = {}
     end = "Time limit reached"
     for tick in range(LIMIT+1):
+        if disruption and tick in (disruption["tick"],disruption["until"]):
+            active = tick == disruption["tick"]
+            outage = active and disruption["until"] is not None
+            apply(disruption,active,robots,pending,jobs,held,events,tick)
+            pos,kind = disruption["position"],disruption["kind"]
+            edges,targets = base_edges,base_targets
+            docks,packing = base_docks,base_packing
+            if active and kind=="aisle":
+                edges = {p:[n for n in ns if n!=pos] for p,ns in base_edges.items() if p!=pos}
+                targets = [goals-{pos} for goals in base_targets]
+            if active and kind=="charging":
+                docks = base_docks-{pos}
+            if active and kind=="packing":
+                packing = base_packing-{pos}
+            if planner:
+                planner.graph = edges
+                planner.cache.clear()
+            allocator = Allocator(edges,targets,packing,docks,jobs,policy) if policy!="priority" else None
+            stalled = 0
+            repeats.clear()
+            if active:
+                events.append([tick,"Dispatch policy: "+policy])
         for event in incidents:
             if event.tick != tick:
                 continue
@@ -126,10 +155,10 @@ def run(source, incidents, algorithm="astar", compare=False, allocation="priorit
             signature = (completed, tuple((r["pos"],r["job"],r["state"],
                          r["battery"] if r["state"]=="charging" else None) for r in robots))
             repeats[signature] = repeats.get(signature,0)+1
-            if repeats[signature] >= 6:
+            if repeats[signature] >= 6 and not outage:
                 end = "Repeated traffic pattern - check aisle space or restore robots"
                 break
-        if stalled >= 12:
+        if stalled >= 12 and not outage:
             end = "Blocked · check routes or restore robots"
             break
         if tick == LIMIT:
@@ -167,6 +196,8 @@ def run(source, incidents, algorithm="astar", compare=False, allocation="priorit
                     continue
             state = r["state"]
             goals = docks if state == "charging" else targets[job] if state == "picking" else packing
+            if not goals:
+                continue
             if pos in goals:
                 if state == "charging":
                     r["battery"] = min(100,r["battery"]+10)
@@ -219,5 +250,9 @@ def simulate(site: Site, body: Run, db: DB):
     digest = sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()
     if body.snapshot and body.snapshot != digest:
         raise HTTPException(409, "Warehouse changed. Load a new shift to continue.")
+    if body.disruption:
+        if body.incidents:
+            raise HTTPException(422,"Reset the shift before comparing disruptions.")
+        return dict(snapshot=digest,**evaluate(source,body,run))
     return dict(**source, snapshot=digest, **run(source, body.incidents, body.algorithm, body.compare, body.allocation))
 

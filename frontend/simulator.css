@@ -19,3 +19,9 @@
 .simmap span.focused{outline:2px solid #2d227f;outline-offset:-2px}
 .wp .simbar label{display:flex;align-items:center;gap:8px}
 .wp .simbar input[type=checkbox]{width:17px;height:17px;accent-color:#5943de}
+
+.wp .recovery{border:1px solid var(--line);padding:15px;border-radius:12px;margin:16px 0}
+.wp .recovery h3{margin:0 0 6px;font-weight:650}
+.wp .recovery .scroll{margin:12px 0}
+.wp .recovery select{max-width:100%}
+.wp .recovery fieldset{min-width:0}

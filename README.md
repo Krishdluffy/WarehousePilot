@@ -104,3 +104,9 @@ In Saved operations > Private shift simulator, choose Priority queue (default), 
 Each simulated second, the optimized policies match idle robots above 35% battery to pending orders. Costs combine grid steps to a shelf and packing station, two service ticks, priority penalties (0/12/24), estimated battery headroom and eight points per active picker targeting the same shelf. Candidate pairs must have an estimated route to packing and a charger with four steps of margin. Dynamic detours may consume additional charge. Priority is a soft preference. Hungarian minimizes the assignment matrix with dummy idle columns. OR-Tools adds increasing marginal costs for simultaneous picks from one shelf. These are rolling decisions, with no guarantee of a globally shortest shift.
 
 Run python -m unittest discover for small exact solver checks and seed-42 scenario integration tests.
+
+## Disruption and recovery
+
+In Saved operations, load a private shift, pause or scrub to the desired time, and choose a disruption. Compare recovery replays the best of three dispatch policies from that second onward. The simulator ranks runs by most orders packed, then least elapsed time, then fewest robot waits. The original shift is a separate reference. The comparison never commits operational changes.
+
+POST /api/v1/warehouses/{id}/simulate accepts a disruption object with kind (robot, aisle, stock, surge, packing or charging), tick, optional target and duration (5 to 300 seconds). Aisle selection uses upcoming baseline traffic. A surge adds up to 20 urgent synthetic orders for the rest of the shift. Other disruptions expire automatically. One disruption per experiment is supported. Reset before running another or using manual failures.

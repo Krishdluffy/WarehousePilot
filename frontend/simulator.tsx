@@ -1,3 +1,4 @@
+import {RecoveryPanel,type Recovery,type Scenario} from './recovery'
 import {useEffect,useState} from 'react'
 import {request} from './account'
 import {Play,Pause,RotateCcw} from 'lucide-react'
@@ -6,6 +7,7 @@ import './simulator.css'
 type Incident={tick:number,robot:string,failed:boolean}
 type Bot=[number,number,number,string,number|null]
 type Shift={
+ recovery?:Recovery
  navigation:{source:string,horizon?:number,yields?:number,recoveries?:number,algorithm:string,visits:Record<string,number>,searches:number,moves:number,waits:number}
  snapshot:string,layout:{width:number,height:number,cells:{x:number,y:number,label:string,kind:string}[]},
  jobs:{id:number,shelf:string,priority:string}[],robots:{code:string}[],
@@ -31,18 +33,20 @@ export function Simulator({site}:{site:string}){
   const timer=setInterval(()=>seek(t=>Math.min(t+1,last)),1000/speed)
   return ()=>clearInterval(timer)
  },[playing,last,speed])
- async function load(event?:Incident){
+ async function load(event?:Incident,disruption?:Scenario){
   const updated=event?[...events.filter(e=>e.tick<=event.tick),event]:[]
   play(false);lock(true);warn('')
   try{
    const r=await request('/api/v1/warehouses'+site+'/simulate',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({algorithm,allocation,compare:algorithm!=='cooperative'&&compare,incidents:updated,snapshot:event?data?.snapshot:undefined})})
+    body:JSON.stringify({algorithm,allocation,compare:algorithm!=='cooperative'&&compare,incidents:updated,disruption,snapshot:event||disruption?data?.snapshot:undefined})})
    const body=await r.json()
    if(!r.ok){warn(body.detail);return}
-   show(body);if(!event)follow(0);log(updated);seek(event?event.tick:0)
+   show(body);if(!event)follow(0);log(updated);seek(event?.tick??disruption?.tick??0)
   }catch{warn('Simulation unavailable. Retry in a moment.')}finally{lock(false)}
  }
  const frame=data?.frames[tick]
+ const incident=data?.recovery?.event
+ const mark=incident?.position&&tick>=incident.tick&&incident.until!==null&&tick<incident.until?incident.position:null
  return <section className="sim">
   <h2>Private shift simulator <button disabled={busy} onClick={()=>load()}>{busy?'Calculating…':data?'Reset from saved data':'Load shift'}</button></h2>
   <p>Uses the last saved floor and reserved orders. Playback and failures stay in this tab. Saved stock and orders are unchanged.</p>
@@ -67,7 +71,9 @@ export function Simulator({site}:{site:string}){
     <span>{tick===last?data.end:playing?'Running':'Paused'}</span>
    </div>
    <input type="range" aria-label="Simulation second" min={0} max={last} value={tick} disabled={busy} onChange={e=>{play(false);seek(+e.target.value)}}/>
-   <div className="simstats"><b>{frame[0]} / {data.jobs.length} packed</b><b>{frame[1]} units packed</b><b>{tick?Math.round(frame[0]*3600/tick):0} orders/hour</b></div>
+   <div className="simstats"><b>{frame[0]} / {data.jobs.length-(incident&&tick<incident.tick?incident.extra:0)} packed</b><b>{frame[1]} units packed</b><b>{tick?Math.round(frame[0]*3600/tick):0} orders/hour</b></div>
+   {events.length?<p>Reset the shift to compare recovery strategies.</p>:<RecoveryPanel result={data.recovery} tick={tick} disabled={busy||tick===last}
+    cells={data.layout.cells} robots={data.robots.map(r=>r.code)} run={scenario=>load(undefined,scenario)}/>}
    <h3>Navigation &middot; {data.navigation.source}</h3>
    <div className="simstats">
     {Object.entries(data.navigation.visits).map(([k,v])=><b key={k}>{k==='cooperative'?'Space-time A*':k==='astar'?'A*':'Dijkstra'} &middot; {v.toLocaleString()} states examined</b>)}
@@ -90,13 +96,14 @@ export function Simulator({site}:{site:string}){
     </svg>
     {[...data.layout.cells.filter(c=>c.kind!=='Robot'),...frame[2].map(([x,y,,state],i)=>({x,y,kind:state==='maintenance'?'Offline':'Robot',label:data.robots[i].code}))].map((c,i)=>
      <span key={i} className={c.kind+(['Robot','Offline'].includes(c.kind)&&c.label===data.robots[focus].code?' focused':'')} title={c.kind+' '+c.label} style={{width:100/data.layout.width+'%',height:100/data.layout.height+'%',left:100*c.x/data.layout.width+'%',top:100*c.y/data.layout.height+'%'}}>{c.label}</span>)}
+    {mark&&<span className="Offline" title="Disruption" style={{left:100*mark[0]/data.layout.width+'%',top:100*mark[1]/data.layout.height+'%',width:100/data.layout.width+'%',height:100/data.layout.height+'%'}}>X</span>}
    </div></div>
    <p>Violet robots · Red offline · Green charging stations · Amber packing · Blue dispatch</p>
    <div className="scroll"><table><thead><tr><th>Robot</th><th>State</th><th>Battery</th><th>Assignment</th><th>Simulate</th></tr></thead><tbody>
     {frame[2].map(([,,battery,state,index],i)=>{
      const job=index===null?null:data.jobs[index],code=data.robots[i].code,failed=state==='maintenance'
      return <tr key={code}><td>{code}</td><td>{state}</td><td>{battery}%</td><td>{job?'#'+job.id+' · '+job.shelf+' · '+job.priority:'—'}</td>
-     <td><button disabled={busy||events.length>=20||tick===1500||frame[0]===data.jobs.length} onClick={()=>load({tick,robot:code,failed:!failed})}>{failed?'Restore':'Disable'} {code}</button></td></tr>
+     <td><button disabled={!!data.recovery||busy||events.length>=20||tick===1500||frame[0]===data.jobs.length} onClick={()=>load({tick,robot:code,failed:!failed})}>{failed?'Restore':'Disable'} {code}</button></td></tr>
     })}
    </tbody></table></div>
    {events.length>=20&&<p>Incident limit reached. Reset to start another experiment.</p>}
