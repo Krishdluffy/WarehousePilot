@@ -2,6 +2,7 @@
 from typing import Literal
 from recovery import Disruption, apply, evaluate
 from allocation import Allocator
+from observability import observe_simulation
 from cooperative import Planner
 from navigation import network, neighbors, shortest
 from hashlib import sha256
@@ -62,6 +63,7 @@ def snapshot(site, db):
     return dict(layout=plan.layout, robots=robots, jobs=jobs)
 
 
+@observe_simulation
 def run(source, incidents, algorithm="astar", compare=False, allocation="priority", disruption=None, policy=None, graph_cache=None):
     layout, jobs = source["layout"], source["jobs"]
     robots = [dict(r, pos=tuple(r["pos"])) for r in source["robots"]]

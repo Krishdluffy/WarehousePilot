@@ -1,8 +1,9 @@
 [project]
 name = "warehousepilot"
-version = "0.19.0"
+version = "0.20.0"
 requires-python = ">=3.11,<3.14"
 dependencies = [
+  "prometheus-client==0.27.0",
   "ortools==9.15.6755",
   "redis==8.2.1",
   "websockets==17.4",
@@ -26,7 +27,7 @@ dependencies = [
 entrypoint = "main:app"
 
 [tool.setuptools]
-py-modules = ["main", "auth", "models", "warehouse", "operations", "storage", "migrate", "samples", "simulation", "navigation", "cooperative", "live", "jobs", "worker", "start_worker", "allocation", "recovery", "assistant", "predictions", "twin"]
+py-modules = ["main", "auth", "models", "warehouse", "operations", "storage", "migrate", "samples", "simulation", "navigation", "cooperative", "live", "jobs", "worker", "start_worker", "allocation", "recovery", "assistant", "predictions", "twin", "observability"]
 
 [tool.uv]
 package = false

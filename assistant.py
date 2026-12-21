@@ -10,6 +10,7 @@ from langgraph.graph import StateGraph, START, END
 from pydantic import Field
 
 from auth import throttle
+from observability import record_answer
 from operations import Site, DB, Schema, inventory, orders, robots
 from recovery import Disruption
 from predictions import predictions
@@ -258,4 +259,5 @@ def ask(site: Site, body: Question, db: DB, request: Request):
     if body.gemini:
         throttle(request)
     result = workflow.invoke(dict(site=site, body=body, db=db))
+    record_answer(body.gemini, result["mode"])
     return {key: result[key] for key in ("mode", "lines", "trace")}

@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import create_engine, text
 from storage import database_url
+from observability import Observe, metrics
 from assistant import router as assistant_router
 from predictions import router as predictions_router
 from twin import router as twin_router
@@ -39,7 +40,7 @@ async def lifespan(app):
         engine.dispose()
 
 
-app = FastAPI(title="WarehousePilot", version="0.19.0", lifespan=lifespan)
+app = FastAPI(title="WarehousePilot", version="0.20.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(warehouse_router)
 app.include_router(operations_router)
@@ -69,6 +70,10 @@ async def protect(request: Request, call_next):
     return response
 
 
+app.add_middleware(Observe)
+app.add_api_route("/metrics", metrics, methods=["GET"], include_in_schema=False)
+
+
 @app.get("/health", include_in_schema=False)
 def health():
     with app.state.engine.connect() as conn:
@@ -81,6 +86,6 @@ async def validation(request, exc):
     return JSONResponse({"detail":"Check the submitted fields."}, status_code=422)
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8020)
+    uvicorn.run(app, host="127.0.0.1", port=8020, access_log=False)
 
 

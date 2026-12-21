@@ -159,3 +159,23 @@ POST /api/v1/warehouses/{warehouse_id}/twin/optimize takes the same fields as th
 Fastest minimizes completion time, breaking ties by smaller fleet then fewer waits. Lean minimizes fleet size among completed shifts within 10% of the best time, then time and waits. Unfinished runs rank last. No winner is recommended if none finish. Results describe this bounded simulation search, not guaranteed global optima or physical throughput.
 
 The AI assistant can also optimize the saved queue with “Optimize my fleet for the fastest shift” or “Find a lean fleet”. Gemini (optional) or local rules classify the request. LangGraph invokes the same simulation search on the server and reports the top three. Use the twin controls for custom draft demand and layout changes.
+
+## Step 20 — Observability
+
+Open [WarehousePilot in Grafana](http://127.0.0.1:3000/d/warehousepilot/warehousepilot-7c-operations), [Prometheus targets](http://127.0.0.1:9090/targets) and [alert rules](http://127.0.0.1:9090/alerts) on the monitoring computer. These ports bind to loopback. Anyone using that computer can view the dashboard and query metrics. Keep them off public networks.
+
+### Setup on a new machine
+
+1. Install the API dependencies. Run `python monitoring/init_keys.py` once. The three untracked key files are separate. Keep them private. Grafana uses grafana.key for the initial administrator password. Viewing requires no login.
+2. Start the API. GET /metrics uses the bearer token in WP_METRICS_TOKEN or, if unset, monitoring/metrics.key. It returns 404 when unconfigured and 401 for missing or incorrect credentials when enabled. A metrics key grants no warehouse access.
+3. For the cloud job, replace the hostname in monitoring/prometheus.yml with your own deployment before sending credentials. Store the contents of cloud.key as the deployed WP_METRICS_TOKEN secret, then redeploy. For local-only monitoring remove the warehousepilot-cloud job before starting. Cloud polling may keep the deployment awake.
+4. Choose one launcher. The Windows launcher expects extracted Prometheus 3.17.0 and Grafana OSS 13.4.0 Windows AMD64 releases in WP_MONITOR_HOME (default ../../work/wp-monitor), under prometheus-3.17.0.windows-amd64 and grafana-13.4.0. Run StartMonitoring.cmd, or `python monitoring/windows.py`. Use `StartMonitoring.cmd stop` to stop both. Configuration, service logs, Grafana state and Prometheus samples are in the runtime folder under WP_MONITOR_HOME.
+5. Alternatively on Docker Desktop, run `docker compose -f monitoring/compose.yaml up -d`. This uses host.docker.internal:8020 for the local API. Stop with `docker compose -f monitoring/compose.yaml down`. The volumes persist. Do not run both launchers together.
+
+### Reading the dashboard
+
+Prometheus scrapes local every 15 seconds and cloud every minute while monitoring is running. Local retention is seven days or 512 MB, whichever limit is reached first. UP means a successful metrics scrape. Check /health separately for database connectivity. Rate panels need at least two samples and activity. Simulation attempts include internal optimizer trials. A blank panel may indicate no events. Metrics are per API process and reset on restart. Separate Celery workers and cloud replicas are not aggregated. The process memory metric requires platform support.
+
+The rules page flags failed scrapes for three minutes, repeated server errors and sustained high p95 latency. These are local Prometheus rules without email or chat notifications. Default thresholds are starting points for this simulator.
+
+The API emits JSON events on stderr. Correlate the X-Request-ID response header with request_id in http.completed, simulation.finished and assistant.answered. The events use route templates and fixed categories, excluding query strings, credentials, account IDs, prompts and bodies. Platform access logs are separate. Prometheus stores metrics, not application logs. Run `python -m unittest test_observability` for access and redaction checks.

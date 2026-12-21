@@ -1,0 +1,21 @@
+groups:
+  - name: warehousepilot
+    rules:
+      - alert: WarehousePilotScrapeDown
+        expr: up{job=~"warehousepilot-.+"} == 0
+        for: 3m
+        labels: {severity: critical}
+        annotations:
+          summary: "Metrics unavailable for {{ $labels.environment }} for 3 minutes"
+      - alert: WarehousePilotServerErrors
+        expr: sum by (environment) (increase(wp_http_requests_total{status=~"5.."}[10m])) >= 5
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Repeated server errors on {{ $labels.environment }}"
+      - alert: WarehousePilotSlowAPI
+        expr: histogram_quantile(0.95, sum by (environment, le) (rate(wp_http_duration_seconds_bucket[10m]))) > 5 and on(environment) sum by (environment) (increase(wp_http_duration_seconds_count[10m])) >= 20
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "P95 latency over five seconds on {{ $labels.environment }}"
