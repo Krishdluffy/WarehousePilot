@@ -137,3 +137,15 @@ In **Saved operations → AI assistant**, select **Restock & inspection plan** a
 LangGraph routes planning requests through the Step 16 forecast and a deterministic recommendation step. The default stock horizon is seven days. Specify a number of days from 1 to 14, or ask for two weeks. With no incoming deliveries, recommendations cover the projected shortfall in whole units. The summary totals all affected SKUs and shows the first five by earliest depletion, then largest shortage. Next-shift inspection recommendations list up to three robots ranked by simulated risk, excluding those already in maintenance.
 
 The forecast is synthetic. Advice assumes no purchasing budget, lead times or safety stock. No orders are placed and robot status is unchanged. Re-run after changing records.
+
+## Step 18 — Digital twin and what-if analysis
+
+Open **Saved operations → Digital twin & what-if analysis → Load twin**. A saved floor, 1–16 placed robots, charging and packing stations, and 1–150 reserved orders are required. A generated Normal warehouse is a ready-to-run example.
+
+The twin is a point-in-time copy of saved simulation inputs. It does not stream physical sensor data or follow a running live shift. The baseline uses priority allocation. Both shifts use cooperative A* and start from the same saved inputs. Change just one factor to measure its effect.
+
+- Select a floor tool and click tiles to add or remove robots, packing stations, chargers or obstacles. Click a changed tile again to undo it. Up to 16 temporary edits are allowed. New robots start idle with 100% battery.
+- Change demand from 50% to 200% within the order limit. The engine samples or repeats orders at regular intervals across the priority-sorted queue. This tests handling capacity and does not reserve extra inventory.
+- Choose priority, Hungarian or OR-Tools allocation. Compare packed orders, waits and completion times. Compare throughput when workloads differ. An unfinished shift is never marked faster. Playback uses one clock and freezes each shift at its final frame.
+
+GET /api/v1/warehouses/{warehouse_id}/twin loads the scoped snapshot. POST to the same path with its snapshot digest, demand percentage, allocation and edits. The server reconstructs the source and rejects stale snapshots with HTTP 409. Neither route changes warehouse records. Reloading discards edits and refreshes the snapshot. Run `python -m unittest test_twin` to verify isolation, validation, baseline parity and fleet changes.

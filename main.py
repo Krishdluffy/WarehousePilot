@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, text
 from storage import database_url
 from assistant import router as assistant_router
 from predictions import router as predictions_router
+from twin import router as twin_router
 from auth import router
 from models import Base
 from operations import router as operations_router
@@ -38,7 +39,7 @@ async def lifespan(app):
         engine.dispose()
 
 
-app = FastAPI(title="WarehousePilot", version="0.17.0", lifespan=lifespan)
+app = FastAPI(title="WarehousePilot", version="0.18.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(warehouse_router)
 app.include_router(operations_router)
@@ -48,6 +49,7 @@ app.include_router(live_router)
 app.include_router(jobs_router)
 app.include_router(assistant_router)
 app.include_router(predictions_router)
+app.include_router(twin_router)
 
 
 @app.get("/", include_in_schema=False)
