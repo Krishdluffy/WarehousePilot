@@ -55,3 +55,28 @@ class AssistantTest(TestCase):
             payload = post.call_args.kwargs["json"]
             self.assertEqual(set(payload), {"systemInstruction", "contents", "generationConfig"})
             self.assertEqual(payload["contents"], [{"role": "user", "parts": [{"text": "Lowest stock"}]}])
+
+    def test_decision_support(self):
+        with TemporaryDirectory() as tmp, patch.object(main, "folder", Path(tmp)), \
+                patch("auth.attempts", deque()), TestClient(main.app) as c:
+            c.post("/api/v1/auth/register", json=dict(
+                email="advisor@example.com", password="testing-password")).raise_for_status()
+            root = "/api/v1/warehouses"
+            site = root + "/" + str(c.post(root+"/generate", json={"scenario":"Surge"}).json()["id"])
+
+            def ask(question, gemini=False):
+                return c.post(site+"/assistant/ask", json=dict(
+                    question=question, gemini=gemini)).raise_for_status().json()
+
+            before = c.get(site+"/predictions?days=14").json()
+            result = ask("What should I restock in two weeks and which robots should I inspect?")
+            self.assertEqual(result["trace"], ["Synthetic forecast", "Rank shortages", "Rank inspections"])
+            self.assertIn("14-day", result["lines"][1])
+            self.assertIn(before["items"][0]["sku"], result["lines"][2])
+            self.assertIn(before["robots"][0]["code"], result["lines"][-3])
+            self.assertEqual(before, c.get(site+"/predictions?days=14").json())
+            self.assertEqual(ask("Restock in 30 days")["trace"], ["Check horizon"])
+            with patch("assistant.gemini_plan", return_value=Plan(task="restock")):
+                self.assertEqual(ask("What should I buy?", True)["trace"][-1], "Rank shortages")
+            with patch("assistant.gemini_plan", side_effect=RuntimeError):
+                self.assertEqual(ask("Which robots need inspection?", True)["trace"][-1], "Rank inspections")

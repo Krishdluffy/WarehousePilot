@@ -162,10 +162,10 @@ function Assistant({site}:{site:string}){
  })
  return <section className="sim" aria-label="AI assistant">
    <h2>AI assistant</h2>
-   <p>Explore saved records or test a disruption without changing your warehouse.</p>
+   <p>Ask for a ranked action plan using synthetic forecasts, review saved records or simulate a disruption. Recommendations are read-only.</p>
    <div className="filters">
-    {['Warehouse overview','Lowest stock','Robot batteries','Reserved orders','What if an aisle is blocked?'].map(q=>
-     <button key={q} disabled={ask.isPending} onClick={()=>{setQuestion(q);ask.reset()}}>{q}</button>)}
+    {['What should I restock this week and which robots should I inspect first?','What should I restock in 14 days?','Which robots need inspection?','Warehouse overview','Lowest stock','Robot batteries','Reserved orders','What if an aisle is blocked?'].map(q=>
+     <button key={q} style={{whiteSpace:"normal",maxWidth:"100%",height:"auto"}} disabled={ask.isPending} onClick={()=>{setQuestion(q);ask.reset()}}>{q.includes("and which")?"Restock & inspection plan":q}</button>)}
    </div>
    <form onSubmit={e=>{e.preventDefault();ask.mutate()}}>
     <input style={{flex:1,minWidth:0}} aria-label="Warehouse question" value={question} maxLength={500}

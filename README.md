@@ -129,3 +129,11 @@ GET /api/v1/warehouses/{warehouse_id}/predictions?days=7 accepts 1–14 days for
 - Next-shift maintenance risk uses saved battery charge and simulated hours and vibration seeded by robot code. A logistic regression learns from 2,400 generated shift outcomes. Brier scores on 600 held-out shifts compare it with a constant training-set event rate. Robots already under maintenance receive no prediction.
 
 Run `python -m unittest test_predictions` for access, reproducibility, horizon, empty warehouse and read-only checks.
+
+## Step 17 — Decision support
+
+In **Saved operations → AI assistant**, select **Restock & inspection plan** and press **Ask assistant**. Optional Gemini classification receives only the question and fixed instructions. Local rules also support separate restock and inspection questions. The existing authenticated assistant endpoint accepts the same payload.
+
+LangGraph routes planning requests through the Step 16 forecast and a deterministic recommendation step. The default stock horizon is seven days. Specify a number of days from 1 to 14, or ask for two weeks. With no incoming deliveries, recommendations cover the projected shortfall in whole units. The summary totals all affected SKUs and shows the first five by earliest depletion, then largest shortage. Next-shift inspection recommendations list up to three robots ranked by simulated risk, excluding those already in maintenance.
+
+The forecast is synthetic. Advice assumes no purchasing budget, lead times or safety stock. No orders are placed and robot status is unchanged. Re-run after changing records.

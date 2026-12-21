@@ -12,6 +12,7 @@ from pydantic import Field
 from auth import throttle
 from operations import Site, DB, Schema, inventory, orders, robots
 from recovery import Disruption
+from predictions import predictions
 from simulation import simulate, Run
 from storage import decrypt
 
@@ -34,7 +35,7 @@ class Question(Schema):
 
 
 class Plan(Schema):
-    task: Literal["overview", "inventory", "fleet", "orders", "recovery", "help"]
+    task: Literal["overview", "inventory", "fleet", "orders", "recovery", "restock", "inspect_robots", "priorities", "help"]
     incident: Literal["robot", "aisle", "stock", "surge", "packing", "charging"] = "robot"
 
 
@@ -47,6 +48,8 @@ def gemini_plan(question):
     model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
     instruction = ("Classify a warehouse question. Choose recovery for hypothetical "
                    "disruptions and select the incident. Choose fleet for robot battery or status. "
+                   "Choose restock for demand, stockouts or replenishment advice, inspect_robots for "
+                   "maintenance or inspection priorities, priorities for both or an action plan. "
                    "Use overview for general health, help for unrelated requests or changes.")
     response = httpx.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -62,6 +65,12 @@ def gemini_plan(question):
 
 def local_plan(question):
     q = question.lower()
+    stock = re.search(r"restock|reorder|replenish|run out|stockout|shortage|demand|buy|stock up|stock.*inspect", q)
+    fleet = re.search(r"inspect|service|maintenance|repair|robot risk", q)
+    if (stock and fleet) or re.search("action plan|decision support|what should i (do|prioritize)", q):
+        return Plan(task="priorities")
+    if stock or fleet:
+        return Plan(task="restock" if stock else "inspect_robots")
     if re.search("what if|recover|disrupt|fail|block|outage|surge|break down", q):
         for kind in ("charging", "packing", "aisle", "surge", "stock", "robot"):
             if kind in q:
@@ -78,6 +87,7 @@ class State(TypedDict, total=False):
     body: Question
     site: int
     db: object
+    outlook: dict
     plan: Plan
     mode: str
     lines: list[str]
@@ -144,13 +154,75 @@ def experiment(state):
     return dict(lines=lines, trace=["Shift snapshot", "Simulate disruption", "Rank policies"])
 
 
+def forecast(state):
+    q = state["body"].question.lower()
+    match = re.search(r"\b(\d+)[ -]*(days?|weeks?)\b", q)
+    days = 14 if re.search("two weeks|fortnight|fourteen days", q) else 7
+    if match:
+        days = int(match[1]) * (7 if match[2].startswith("week") else 1)
+    if not 1 <= days <= 14:
+        return dict(outlook={}, trace=["Check horizon"])
+    return dict(outlook=predictions(state["site"], state["db"], days),
+                trace=["Synthetic forecast"])
+
+
+def recommend(state):
+    report = state["outlook"]
+    if not report:
+        return dict(lines=["Choose a forecast horizon of 1 to 14 days."])
+    task = state["plan"].task
+    lines = ["Synthetic scenario only. No changes made."]
+    trace = list(state["trace"])
+    if task != "inspect_robots":
+        trace.append("Rank shortages")
+        # The forecast sorts by earliest depletion, then largest shortfall.
+        needs = [p for p in report["items"] if p["shortage"]]
+        days = report["days"]
+        if not report["items"]:
+            lines.append("Add products to calculate restocking needs.")
+        elif not needs:
+            lines.append(f"Available stock covers the next {days} days of forecast demand.")
+        else:
+            units = sum(p["shortage"] for p in needs)
+            lines.append(f"{days}-day plan assuming no deliveries: {units} extra units across "
+                         f"{len(needs)} SKUs. First {min(5, len(needs))} by depletion date:")
+            for p in needs[:5]:
+                when = f"day {p['depletion']}" if p["depletion"] else "now"
+                lines.append(f"{p['sku']} ({p['name']}): add {p['shortage']} units. "
+                             f"Stock runs out {when}. Available {p['available']}, forecast about {p['demand']}.")
+            if len(needs) > 5:
+                lines.append("See Predictive analytics for the full list at the same horizon.")
+    if task != "restock":
+        trace.append("Rank inspections")
+        candidates = [r for r in report["robots"] if r["risk"] is not None]
+        if not candidates:
+            lines.append("No robots eligible for inspection. Robots in maintenance are excluded.")
+        else:
+            lines.append("Next-shift inspection order by simulated risk, excluding robots in maintenance:")
+            for r in candidates[:3]:
+                lines.append(f"{r['code']}: {r['risk']}% risk. Battery {r['battery']}%, "
+                             f"simulated service age {r['hours']} hours, vibration {r['vibration']}/10.")
+    return dict(lines=lines, trace=trace)
+
+
+def route(state):
+    task = state["plan"].task
+    if task in ("restock", "inspect_robots", "priorities"):
+        return "forecast"
+    return "experiment" if task == "recovery" else "inspect"
+
+
 def build_graph():
     graph = StateGraph(State)
     graph.add_node("classify", plan)
     graph.add_node("inspect", inspect_site)
     graph.add_node("experiment", experiment)
     graph.add_edge(START, "classify")
-    graph.add_conditional_edges("classify", lambda s: "experiment" if s["plan"].task == "recovery" else "inspect")
+    graph.add_node("forecast", forecast)
+    graph.add_node("recommend", recommend)
+    graph.add_conditional_edges("classify", route)
+    graph.add_edge("forecast", "recommend")
+    graph.add_edge("recommend", END)
     for node in ("experiment", "inspect"):
         graph.add_edge(node, END)
     return graph.compile()
