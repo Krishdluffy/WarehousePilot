@@ -1,8 +1,20 @@
-name: Compose integration
+name: WarehousePilot CI/CD
 on:
+  pull_request:
+    branches: [warehousepilot]
+  push:
+    branches: [warehousepilot]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Deploy this revision after all tests pass
+        type: boolean
+        default: false
 permissions:
   contents: read
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: false
 jobs:
   stack:
     runs-on: ubuntu-latest
@@ -29,6 +41,20 @@ jobs:
         run: |
           curl -fsS http://127.0.0.1:8021/health
           docker compose --env-file .env.compose exec -T api python - < deploy/smoke.py
+      - name: Package verified FastAPI Cloud files
+        if: github.ref == 'refs/heads/warehousepilot' && github.event_name != 'pull_request'
+        run: |
+          mkdir release
+          docker compose --env-file .env.compose cp api:/app/index.html release/index.html
+          cp pyproject.toml allocation.py assistant.py auth.py cooperative.py jobs.py live.py main.py migrate.py models.py navigation.py observability.py operations.py predictions.py recovery.py samples.py simulation.py start_worker.py storage.py twin.py warehouse.py worker.py release/
+          test -s release/index.html
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/warehousepilot' && github.event_name != 'pull_request'
+        with:
+          name: warehousepilot-${{ github.sha }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
       - name: Diagnose a failed start
         if: failure()
         run: |
@@ -37,3 +63,57 @@ jobs:
       - name: Clean up disposable runner volumes
         if: always()
         run: docker compose --env-file .env.compose down -v --remove-orphans
+  deploy:
+    needs: stack
+    if: github.ref == 'refs/heads/warehousepilot' && github.event_name == 'workflow_dispatch' && inputs.release
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: warehousepilot-production
+      cancel-in-progress: false
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: warehousepilot-${{ github.sha }}
+          path: release
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install FastAPI Cloud CLI
+        run: python -m pip install 'fastapi[standard]==0.168.3' 'fastapi-cloud-cli==0.29.3'
+      - name: Check branch head before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api repos/$GITHUB_REPOSITORY/branches/warehousepilot --jq .commit.sha)" = "$GITHUB_SHA"
+      - name: Deploy tested release
+        working-directory: release
+        env:
+          FASTAPI_CLOUD_TOKEN: ${{ secrets.FASTAPI_CLOUD_TOKEN }}
+          FASTAPI_CLOUD_APP_ID: cb47e079-5bc4-4208-9df0-baea9f37f68d
+        run: |
+          test -n "$FASTAPI_CLOUD_TOKEN"
+          fastapi cloud deploy --app-id "$FASTAPI_CLOUD_APP_ID"
+      - name: Verify live API, database and dashboard
+        working-directory: release
+        run: |
+          python - <<'PY'
+          import json, time, tomllib, urllib.request
+          from pathlib import Path
+          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          def fetch(path):
+              with urllib.request.urlopen("https://warehousepilot.fastapicloud.dev"+path, timeout=15) as r:
+                  return r.read()
+          for attempt in range(18):
+              try:
+                  if (json.loads(fetch("/openapi.json"))["info"]["version"] == version
+                          and json.loads(fetch("/health"))["status"] == "ok"
+                          and fetch("/") == Path("index.html").read_bytes()):
+                      print("Verified production", version)
+                      break
+              except (OSError, ValueError, KeyError):
+                  pass
+              time.sleep(5)
+          else:
+              raise SystemExit("Live verification failed")
+          PY

@@ -11,6 +11,7 @@ frontend/**
 !frontend/*.tsx
 !frontend/*.ts
 !frontend/*.mts
+!frontend/shift.test.mjs
 !frontend/*.css
 !frontend/*.html
 !frontend/package.json
