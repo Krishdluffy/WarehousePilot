@@ -10,11 +10,13 @@ import {duration,shift,startTick,type Layout} from './shift'
 import './style.css'
 import './dashboard.css'
 import './theme.css'
+import './polish.css'
 
 const client=new QueryClient()
 const views={'Overview':LayoutDashboard,'Warehouse floor':Map,'Orders':Package,'Inventory':Boxes,'Robot fleet':Bot,'Analytics':ChartNoAxesCombined,'Saved operations':Warehouse}
 type View=keyof typeof views
 function Workspace({account,email,exit}:{account:number,email:string,exit:()=>void}){
+ const [tool,setTool]=useState('AI assistant')
  const [page,setPage]=useState<View>('Overview')
  const [tick,time]=useState(startTick)
  const [running,run]=useState(false)
@@ -33,6 +35,7 @@ function Workspace({account,email,exit}:{account:number,email:string,exit:()=>vo
    const id=setInterval(()=>time(t=>Math.min(t+1,duration)),1000/speed)
    return ()=>clearInterval(id)
  },[playing,speed])
+ function openTool(name:string){setTool(name);go('Saved operations')}
  function go(p:View,f='All'){if(p==='Saved operations')run(false);setPage(p);limit(f);search('');window.scrollTo(0,0)}
  function locate(id:string){pick(id);go('Warehouse floor')}
  if(isError)return <button onClick={()=>refetch()}>Floor unavailable. Retry</button>
@@ -53,16 +56,17 @@ function Workspace({account,email,exit}:{account:number,email:string,exit:()=>vo
  const clock=(t:number)=>'08:'+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
  return <div className="wp">
   <aside><div className="brand"><Warehouse/>WarehousePilot</div>
-   <small>WORKSPACE</small>
-   <nav>{(Object.keys(views) as View[]).map(p=>{const Icon=views[p];return <button key={p} aria-current={page===p?'page':undefined} onClick={()=>go(p)}><Icon/>{p}</button>})}</nav>
+   <small>SAMPLE SHIFT</small>
+   <nav aria-label="Workspace">{(Object.keys(views) as View[]).map(p=>{const Icon=views[p];return <button className={p==='Saved operations'?'savedLink':undefined} key={p} aria-current={page===p?'page':undefined} onClick={()=>go(p)}><Icon/>{p}</button>})}</nav>
+   <select className="mobilePages" aria-label="Workspace page" value={page} onChange={e=>go(e.target.value as View)}>{(Object.keys(views) as View[]).map(p=><option key={p}>{p}</option>)}</select>
    <a href="/docs" target="_blank" rel="noreferrer"><CodeXml/>API docs <ArrowUpRight/></a>
    <div className="profile"><ThemeSwitch/><span>{email[0].toUpperCase()}</span><div title={email}>{email}</div><button title="Sign out" aria-label="Sign out" onClick={exit}><LogOut/></button></div>
   </aside>
   <main>
-   {page==='Saved operations'?<Operations account={account} email={email}/>:<>
-   <div className="bar"><b><Warehouse/>{data.name}</b><span>Sample shift · Tab only</span></div>
+   {page==='Saved operations'?<Operations account={account} email={email} tool={tool} setTool={setTool}/>:<>
+   <div className="bar"><b><Warehouse/>{data.name}</b><span>Sample shift · Unsaved</span></div>
    <div className="content">
-    <div className="heading"><h1>{page}</h1>
+    <div className="heading"><div><h1>{page}</h1>{home&&<p>Run a sample shift or open a saved warehouse.</p>}</div>
      <div className="controls">
       <b><Clock3/>{clock(tick)}</b>
       <select aria-label="Playback speed" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[1,2,5].map(n=><option key={n} value={n}>{n}×</option>)}</select>
@@ -72,9 +76,11 @@ function Workspace({account,email,exit}:{account:number,email:string,exit:()=>vo
     </div>
     {(home||page==='Analytics')&&<div className="metrics">{metrics.map(({name,value,desc,icon:Icon,page:p})=>
       <button key={name} onClick={()=>go(p,name==='Open orders'?'Open':name==='Completed'?'Completed':'All')}><span><Icon/>{name}</span><strong>{value}</strong><small>{desc}</small></button>)}</div>}
+    {home&&<div className="launch"><div><Warehouse/><strong>Saved operations</strong></div>
+     {['AI assistant','Digital twin','Forecasts','Setup'].map(name=><button key={name} onClick={()=>openTool(name)}>{name}<ArrowUpRight/></button>)}</div>}
     <div className={home?'split':''}>
     {(home||page==='Warehouse floor')&&<section>
-      <h2>Warehouse floor {!home&&<button onClick={()=>go('Saved operations')}>Edit saved floor</button>}{home&&<button aria-label="Expand floor" onClick={()=>go('Warehouse floor')}><Maximize2/></button>}</h2>
+      <h2>Warehouse floor {!home&&<button onClick={()=>openTool('Floor editor')}>Edit saved floor</button>}{home&&<button aria-label="Expand floor" onClick={()=>go('Warehouse floor')}><Maximize2/></button>}</h2>
       <Floor s={s} selected={selected} pick={pick}/>
     </section>}
     {(home||page==='Robot fleet')&&<section><h2>Robot fleet {home&&<button onClick={()=>go('Robot fleet')}>View all <ArrowUpRight/></button>}</h2>

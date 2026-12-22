@@ -21,7 +21,8 @@ async function api<T>(path:string,init?:RequestInit):Promise<T>{
  if(!response.ok)throw Error(data.detail||'Request failed.')
  return data
 }
-export function Operations({account,email}:{account:number,email:string}){
+const tools=['AI assistant','Digital twin','Forecasts','Simulator','Live shift','Jobs','Floor editor','Stock','Orders','Robots','Setup']
+export function Operations({account,email,tool,setTool}:{account:number,email:string,tool:string,setTool:(name:string)=>void}){
  const cache=useQueryClient()
  const [selected,select]=useState(0)
  const [message,notify]=useState('')
@@ -64,9 +65,21 @@ export function Operations({account,email}:{account:number,email:string}){
  const [items,orders,bots]=records.data??[[],[],[]]
  const code={required:true,maxLength:32,pattern:'[a-zA-Z0-9_\\-]+',title:'Letters, digits, underscores or hyphens'}
  const qty={required:true,type:'number',name:'quantity',min:1,max:1000000,defaultValue:1,'aria-label':'Quantity'}
+ const active=id?tool:'Setup'
  return <div className="content ops">
   <div className="heading"><h1>Saved operations</h1><span role="status">{message}</span></div>
   <fieldset disabled={change.isPending}>
+   <div className="siteStrip">
+    {id&&<select aria-label="Current warehouse" value={id} onChange={e=>{select(+e.target.value);notify('')}}>
+     {sites.data?.map(w=><option key={w.id} value={w.id}>{w.name} #{w.id} ({w.role})</option>)}
+    </select>}
+    {id?<div className="counts"><b>{items.length} SKUs</b><b>{orders.length} orders</b><b>{bots.length} robots</b></div>:<p>{sites.isLoading?'Checking warehouses...':'Generate a sample warehouse or create an empty one to start using '+(tool==='Setup'?'saved operations':tool)+'.'}</p>}
+   </div>
+   {id&&<div className="toolPicker" aria-label="Warehouse tools">
+    {tools.map(name=><button type="button" key={name} aria-pressed={name===active} onClick={()=>setTool(name)}>{name}</button>)}
+    <select value={active} aria-label="Warehouse tool" onChange={e=>setTool(e.target.value)}>{tools.map(name=><option key={name}>{name}</option>)}</select>
+   </div>}
+   <div hidden={active!=='Setup'}>
    <section><h2>Sample warehouse</h2>
     <p>Creates a separate 16 by 12 floor with 30 products, 5 robots and reserved orders. Save any open floor edits before switching.</p>
     <form onSubmit={submit('/generate')}>
@@ -82,16 +95,14 @@ export function Operations({account,email}:{account:number,email:string}){
    </section>
    <section><h2>Warehouse</h2>
     <div className="filters">
-    {id&&<select aria-label="Current warehouse" value={id} onChange={e=>{select(+e.target.value);notify('')}}>
-     {sites.data?.map(w=><option key={w.id} value={w.id}>{w.name} #{w.id} ({w.role})</option>)}
-    </select>}
     <form onSubmit={submit('')}><input name="name" required maxLength={80} placeholder="New warehouse name"/><button>Create warehouse</button></form>
     </div>
-    <p>Your account #{account} ? {email}. Share these details directly with the administrator to join a warehouse.</p>
+    <p>Your account #{account} / {email}. Share these details directly with the administrator to join a warehouse.</p>
    </section>
+   </div>
    {(sites.isError||records.isError)&&<button onClick={()=>{sites.refetch();if(id)records.refetch()}}>Could not load records. Retry</button>}
    {(sites.isLoading||records.isLoading)&&<p>Loading records…</p>}
-   {admin&&<section><h2>Team access</h2>
+   {admin&&<section hidden={active!=='Setup'}><h2>Team access</h2>
     <p>Confirm the ID directly with your teammate. Emails are unverified. Viewers can read, operators can process stock and orders and change robot status, and managers can also register products and robots.</p>
     <form onSubmit={submit(base+'/members')}>
       <input name="account" required type="number" min="1" placeholder="User ID"/>
@@ -109,14 +120,14 @@ export function Operations({account,email}:{account:number,email:string}){
     </div>)}
    </section>}
    {records.data&&!records.isError&&<div key={id}>
-    <Assistant site={base}/>
-    <Twin site={base}/>
-    <Predictions id={Number(id)} revision={records.dataUpdatedAt}/>
-    <Jobs site={base} control={operate}/>
-    <LiveShift site={base} control={operate}/>
-    <Simulator site={base}/>
-    <Editor site={base} editable={manage} shelves={items.map(i=>i.shelf)} robots={bots.map(r=>r.code)}/>
-    <section><h2>Products & inventory</h2>
+    <div hidden={active!=='AI assistant'}><Assistant site={base}/></div>
+    <div hidden={active!=='Digital twin'}><Twin site={base}/></div>
+    <div hidden={active!=='Forecasts'}><Predictions id={Number(id)} revision={records.dataUpdatedAt}/></div>
+    <div hidden={active!=='Jobs'}><Jobs site={base} control={operate}/></div>
+    <div hidden={active!=='Live shift'}><LiveShift site={base} control={operate}/></div>
+    <div hidden={active!=='Simulator'}><Simulator site={base}/></div>
+    <div hidden={active!=='Floor editor'}><Editor site={base} editable={manage} shelves={items.map(i=>i.shelf)} robots={bots.map(r=>r.code)}/></div>
+    <section hidden={active!=='Stock'}><h2>Products & inventory</h2>
      {manage&&<form onSubmit={submit(base+'/products')}>
       <input name="sku" placeholder="SKU" {...code}/><input name="name" placeholder="Product name" required maxLength={80}/>
       <input name="shelf" placeholder="Shelf" {...code}/><button>Add product</button>
@@ -126,7 +137,7 @@ export function Operations({account,email}:{account:number,email:string}){
        <td>{operate&&<form onSubmit={submit(base+'/inventory/'+i.id+'/receive')}><input {...qty}/><button>Receive</button></form>}</td></tr>)}</tbody>
      </table></div>}
     </section>
-    <section><h2>Orders</h2>
+    <section hidden={active!=='Orders'}><h2>Orders</h2>
      {!operate?null:items.some(i=>i.available)?<form onSubmit={submit(base+'/orders')}>
        <select aria-label="Order product" name="product_id">{items.filter(i=>i.available).map(i=><option key={i.id} value={i.id}>{i.sku} · {i.name}</option>)}</select>
        <input {...qty}/><button>Reserve order</button>
@@ -136,7 +147,7 @@ export function Operations({account,email}:{account:number,email:string}){
       <td>{operate&&o.status==='reserved'&&<div className="filters">{['Fulfill','Cancel'].map(a=><button key={a} onClick={()=>change.mutate({path:base+'/orders/'+o.id+'/'+a.toLowerCase()})}>{a}</button>)}</div>}</td><td>{o.sample?.customer??'-'}</td><td>{o.sample?.priority??'-'}</td><td>{o.sample?'+'+o.sample.minute+' min':'-'}</td></tr>)}</tbody>
      </table></div>}
     </section>
-    <section><h2>Robot fleet</h2>
+    <section hidden={active!=='Robots'}><h2>Robot fleet</h2>
      {manage&&<form onSubmit={submit(base+'/robots')}><input name="code" placeholder="Robot ID" {...code}/>
       Battery % <input type="number" name="battery" aria-label="Battery percentage" required min={0} max={100} defaultValue={100}/><button>Register robot</button>
      </form>}
@@ -164,17 +175,13 @@ function Assistant({site}:{site:string}){
  })
  return <section className="sim" aria-label="AI assistant">
    <h2>AI assistant</h2>
-   <p>Ask for a ranked action plan using synthetic forecasts, review saved records or simulate a disruption. Recommendations are read-only.</p>
-   <div className="filters">
-    {['What should I restock this week and which robots should I inspect first?','What should I restock in 14 days?','Which robots need inspection?','Optimize my fleet for the fastest shift','Find a lean fleet','Warehouse overview','Lowest stock','Robot batteries','Reserved orders','What if an aisle is blocked?'].map(q=>
-     <button key={q} style={{whiteSpace:"normal",maxWidth:"100%",height:"auto"}} disabled={ask.isPending} onClick={()=>{setQuestion(q);ask.reset()}}>{q.includes("and which")?"Restock & inspection plan":q}</button>)}
-   </div>
+   <p>Ask about your stock, simulate a disruption or plan a shift. This tool cannot change saved records.</p>
    <form onSubmit={e=>{e.preventDefault();ask.mutate()}}>
-    <input style={{flex:1,minWidth:0}} aria-label="Warehouse question" value={question} maxLength={500}
+    <input style={{flex:1,minWidth:0}} id="question" aria-label="Warehouse question" value={question} maxLength={500}
      disabled={ask.isPending} onChange={e=>{setQuestion(e.target.value);ask.reset()}}/>
     <button disabled={ask.isPending||question.trim().length<2}>{ask.isPending?'Checking...':'Ask assistant'}</button>
    </form>
-   <label><input type="checkbox" style={{width:'auto'}} checked={gemini} disabled={ask.isPending}
+   <label className="consent"><input type="checkbox" style={{width:'auto'}} checked={gemini} disabled={ask.isPending}
     onChange={e=>{setGemini(e.target.checked);ask.reset()}}/> Use Gemini for this question</label>
    <p>When enabled, Google receives your question. Leave out sensitive details. Saved records stay on the server.</p>
    <div aria-live="polite">
@@ -182,5 +189,11 @@ function Assistant({site}:{site:string}){
     {ask.data&&<><strong>{[ask.data.mode,...ask.data.trace].join(' / ')}</strong>
      {ask.data.lines.map((line,i)=><p key={i}>{line}</p>)}</>}
    </div>
+   <details className="ideas"><summary>Suggested questions</summary>
+   <div className="filters">
+    {['What should I restock this week and which robots should I inspect first?','What should I restock in 14 days?','Which robots need inspection?','Optimize my fleet for the fastest shift','Find a lean fleet','Warehouse overview','Lowest stock','Robot batteries','Reserved orders','What if an aisle is blocked?'].map(q=>
+     <button key={q} style={{whiteSpace:"normal",maxWidth:"100%",height:"auto"}} disabled={ask.isPending} onClick={()=>{setQuestion(q);ask.reset();document.getElementById("question")?.focus()}}>{q.includes("and which")?"Restock & inspection plan":q}</button>)}
+   </div>
+   </details>
  </section>
 }

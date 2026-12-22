@@ -1,0 +1,99 @@
+.wp {font-family:Inter,"Segoe UI",system-ui,sans-serif;background:#f4f6fb}
+.wp aside,.access section,.dark .access section{background:radial-gradient(ellipse at 0 100%,#193e56,transparent 70%),#111c35}
+.wp aside{overflow:auto}
+.wp .brand svg,.access section svg{color:#65e4cb}
+.wp .brand{font-size:18px}
+.wp .bar{padding-block:15px}
+.wp .heading h1{letter-spacing:-.035em;font-size:clamp(25px,2.5vw,36px)}
+.wp .heading p,.wp .ops p{font-size:14px;line-height:1.6}
+.wp .ops p{margin:9px 0 16px}
+.wp .metrics button,.wp section{box-shadow:0 3px 12px #18315a06}
+.wp .metrics button{position:relative;transition:box-shadow .15s,border-color .15s}
+.wp .metrics button:hover{border-color:#9489ee;box-shadow:0 5px 16px #34278f16}
+.wp .metrics strong{font-size:clamp(24px,2vw,34px);margin-top:4px}
+.wp .metrics small{font-size:13px}
+.wp .robot meter{accent-color:#139a82}
+.wp .robot:hover{background:var(--paper)}
+.wp :focus-visible,.access :focus-visible{outline:3px solid #9688ff;outline-offset:2px}
+.wp .mobilePages,.wp .toolPicker select{display:none}
+.wp .savedLink{margin-top:14px;border:1px solid #ffffff36;color:#eff6ff}
+.wp .launch,.wp .launch>div,.wp .siteStrip,.wp .counts,.wp .toolPicker{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wp .launch{background:linear-gradient(110deg,#182849,#33306a);padding:14px 18px;border-radius:14px;color:white;margin-bottom:18px}
+.wp .launch>div{margin-right:auto}
+.wp .launch>div svg{color:#67ebd3}
+.wp .launch button{background:#ffffff12;color:white;border:1px solid #ffffff29;padding:8px 12px;font-size:13px;border-radius:8px;justify-content:space-between}
+.wp .launch button:hover{background:#ffffff25}
+.wp .launch button svg{width:15px;color:#a9eedd}
+.wp .siteStrip{justify-content:space-between;margin-bottom:15px}
+.wp .counts b{font-size:13px;color:var(--sub);padding:5px 10px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.wp .toolPicker{gap:4px;margin-bottom:18px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.wp .ops .toolPicker button{background:transparent;color:var(--sub);font-size:13px;font-weight:600;padding:9px 11px}
+.wp .ops .toolPicker button:is(:hover,[aria-pressed=true]){background:#e5e3ff;color:#4536a9}
+.dark .wp .ops .toolPicker button:is(:hover,[aria-pressed=true]){background:#393667;color:#e4dfff}
+.wp .ops [hidden]{display:none!important}
+.wp .ops section h2{flex-wrap:wrap;gap:10px;font-size:19px}
+.wp .ops section:not(.twin)>.filters>button:not([aria-pressed]){background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.wp .ops button:not(.tile):not(.canvas button){min-height:36px}
+.wp .ops button:disabled{cursor:not-allowed}
+.wp .ops select,.wp .ops input,.wp .ops .filters>*{min-width:0;max-width:100%}
+.wp .ops .scroll{overflow-x:auto;max-height:60vh}
+.wp .ops .scroll thead{position:sticky;top:0;z-index:2}
+.wp .ops .scroll th{background:var(--paper)}
+.wp .ops .filters,.wp .ops p,.wp .ops [role=status]{overflow-wrap:anywhere}
+.access section{padding:clamp(32px,5vw,90px);gap:28px}
+.access section>svg{max-height:32vh}
+.access section h1{letter-spacing:-.055em;font-size:clamp(38px,4.2vw,72px)}
+.access form{background:var(--card);padding:clamp(22px,3vw,38px);border:1px solid var(--line);box-shadow:0 12px 56px #182e5310;border-radius:22px;width:min(100%,445px)}
+.access form input{background:var(--paper);border:1px solid var(--line);border-radius:10px;color:var(--ink)}
+.access form h1{letter-spacing:-.04em}
+.access form>button:not(.switch){background:#5544ce;color:white;border-radius:10px}
+.access form .switch{color:var(--accent);background:transparent}
+@media(max-width:1120px){
+ .wp .savedLink{margin-top:0}
+ .wp aside{overflow:visible}
+}
+@media(max-width:850px){
+ .wp .launch{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .wp .launch>div{grid-column:1/-1;margin-bottom:4px}
+ .wp nav,.wp .toolPicker button{display:none!important}
+ .wp .mobilePages,.wp .toolPicker select{display:block;width:100%;grid-column:1/-1;grid-row:2;height:42px}
+ .wp .mobilePages{background:#243654;color:white;border-color:#435372}
+ .wp .ops .siteStrip select{width:100%}
+ .wp .ops .siteStrip,.wp .counts{gap:6px}
+ .wp .ops .counts b{font-size:12px;padding:5px 7px}
+ .wp .ops form>input:not([type=number]):not([type=checkbox]){flex-basis:100%!important}
+ .wp .ops section h2{font-size:17px}
+ .wp .ops input,.wp .ops select,.access input{font-size:16px}
+ .wp .ops form button,.wp .controls button{min-height:40px}
+}
+@media(max-width:720px){
+ .access section{padding:24px 16px;font-size:16px}
+ .access section>div:first-child{font-size:16px;gap:6px}
+ .access section svg{width:26px;height:26px}
+ .access>div{padding:32px 12px}
+ .wp .heading p{font-size:13px}
+ .wp .controls{flex-wrap:wrap}
+ .wp .launch{padding:12px}
+ .wp .launch button{padding:9px;font-size:12px;gap:4px}
+ .wp .metrics small{font-size:11px}
+ .wp .metrics button{padding:11px}
+ .wp .metrics span{flex-wrap:wrap}
+ .wp .profile{gap:5px}
+ .wp .brand{font-size:16px;margin:0}
+ .wp .content{padding-inline:12px}
+ .wp .ops section{padding:14px}
+}
+@media(prefers-reduced-motion:reduce){.wp *{transition:none!important;animation:none!important}}
+.wp .ops .consent{display:flex;align-items:center;gap:9px;font-weight:600}
+.wp .ops .consent input{width:18px!important;height:18px;margin:0;accent-color:#5948d8}
+.wp .ops .ideas{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.wp .ops .ideas summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.wp .ops .ideas .filters{margin:12px 0 0}
+.wp .ops .ideas button{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.wp .ops .ideas button:hover{border-color:#9489ee}
+.wp .ops .sim [aria-live]:not(:empty){background:var(--paper);padding:15px;border-radius:12px;border-left:4px solid #6957df;overflow-wrap:anywhere}
+.wp .ops .sim [aria-live] p:last-child{margin-bottom:0}
+@media(max-width:590px){
+ .wp .ops .sim[aria-label="AI assistant"] form button{width:100%;justify-content:center}
+ .wp .ops .sim[aria-label="AI assistant"] form input{margin:4px 0}
+}

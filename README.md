@@ -223,3 +223,9 @@ The ASGI guard caps write bodies at 256 KiB and applies rolling 60-second limits
 Responses include framing, content type, referrer, permissions and cache controls. HTTPS responses include HSTS. The CSP restricts framing, objects and base URLs. Gzip applies to eligible responses from 2 KiB. Forecast caching retains at most 64 model results for warehouses of up to 150 products. Keys include site, SKUs, reservations and horizon. Authorization and available stock are read on every request.
 
 Run python load_check.py for a fixed six-client, 120-request ASGI read benchmark against temporary SQLite. It runs during the Linux build and fails on unexpected status codes. It excludes Internet latency, PostgreSQL, live traffic, external AI and production capacity testing. Latencies are diagnostic and vary by runner. The workflow deploys only after tests pass.
+
+## Step 24 — Workspace navigation
+
+The overview runs an unsaved sample. Use the Saved operations shortcuts for the AI assistant, digital twin, forecasts or setup. On narrow screens the workspace and warehouse tool menus replace the desktop navigation.
+
+In Saved operations, choose Setup to create or generate a warehouse and manage team access. Use the warehouse selector above the tool menu to switch facilities. The tool menu separates simulation, live playback, background jobs, floor editing, inventory, orders and robots. Switching tools within the same warehouse preserves drafts. Save changes before switching warehouses, leaving Saved operations or reloading. Expand Suggested questions in the assistant for examples.
