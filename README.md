@@ -202,3 +202,11 @@ For the graph variant include both -f arguments in subsequent Compose commands. 
     docker compose --env-file .env.compose down
 
 Down preserves persistent volumes. Keep one dispatcher. Rebuild api after application changes before bringing the stack back up. Run docker build --target tests . for the Linux unit suite. The manual Compose integration workflow on GitHub uses a disposable stack with Neo4j and checks role permissions, Redis WebSockets, queued work, metrics and dashboard access. It does not deploy the app.
+
+## Step 22 — Continuous integration and delivery
+
+The WarehousePilot CI/CD workflow checks pull requests targeting warehousepilot and pushes to that branch. It builds the dashboard, checks the frontend simulation, runs Python tests in Docker and exercises the PostgreSQL, Redis, RabbitMQ, Celery and Neo4j stack with temporary credentials. No production token is used by the test job.
+
+Successful pushes to warehousepilot automatically publish the tested frontend and selected backend sources to the existing FastAPI Cloud app. The production environment is restricted to that branch. Its FASTAPI_CLOUD_TOKEN secret must be renewed before expiration. Deployment runs are serialized and check the branch head before publishing. The release job checks the live API version, database health and exact dashboard bytes. A failed verification requires investigation and does not automatically roll back. Revert the offending commit on warehousepilot to rebuild and release the prior code.
+
+For a manual run select Actions → WarehousePilot CI/CD → Run workflow. Leave release unchecked for testing only. Only the current warehousepilot head can be released. Cloud deployment does not start the Compose services or migrate the live database.
