@@ -179,3 +179,26 @@ Prometheus scrapes local every 15 seconds and cloud every minute while monitorin
 The rules page flags failed scrapes for three minutes, repeated server errors and sustained high p95 latency. These are local Prometheus rules without email or chat notifications. Default thresholds are starting points for this simulator.
 
 The API emits JSON events on stderr. Correlate the X-Request-ID response header with request_id in http.completed, simulation.finished and assistant.answered. The events use route templates and fixed categories, excluding query strings, credentials, account IDs, prompts and bodies. Platform access logs are separate. Prometheus stores metrics, not application logs. Run `python -m unittest test_observability` for access and redaction checks.
+
+## Step 21 — Docker Compose
+
+Use Docker with Linux containers, Compose v2 or newer and Python 3. On Windows run StartStack.cmd from a terminal. The equivalent commands from the repository root are
+
+    python init_stack.py
+    docker compose --env-file .env.compose build api
+    docker compose --env-file .env.compose up -d --wait --wait-timeout 180
+
+Open http://127.0.0.1:8021 and register a separate account. The stack uses its own PostgreSQL volume, separate session cookie and generated credentials. Keep .env.compose private and retain it when restarting existing volumes. No Neon or Gemini key is copied. Optionally set WP_STACK_GEMINI_KEY for this stack only.
+
+The non-root API serves the bundled dashboard. The migration container runs once before application startup. Redis handles shared shifts. A dispatcher relays database jobs to RabbitMQ and Celery workers execute them. Only the API publishes a host port. Routing defaults to the in-memory grid. To include Neo4j and its one-time grid seed, use this command instead of the default up command
+
+    docker compose --env-file .env.compose -f compose.yaml -f compose.graph.yaml up -d --wait --wait-timeout 300
+
+For the graph variant include both -f arguments in subsequent Compose commands. These examples use the default stack
+
+    docker compose --env-file .env.compose ps -a
+    docker compose --env-file .env.compose logs --tail 50 api worker dispatcher
+    docker compose --env-file .env.compose up -d --scale worker=2
+    docker compose --env-file .env.compose down
+
+Down preserves persistent volumes. Keep one dispatcher. Rebuild api after application changes before bringing the stack back up. Run docker build --target tests . for the Linux unit suite. The manual Compose integration workflow on GitHub uses a disposable stack with Neo4j and checks role permissions, Redis WebSockets, queued work, metrics and dashboard access. It does not deploy the app.
