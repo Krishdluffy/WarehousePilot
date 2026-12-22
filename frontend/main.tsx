@@ -3,7 +3,7 @@ import {Operations} from './operations'
 import {createRoot} from 'react-dom/client'
 import {useEffect,useState} from 'react'
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query'
-import {Warehouse,LayoutDashboard,Map,Package,Boxes,Bot,ChartNoAxesCombined,LogOut,Play,Pause,RotateCcw,Maximize2,ArrowUpRight,CheckCheck,Clock3,CodeXml} from 'lucide-react'
+import {Warehouse,LayoutDashboard,Map,Package,Boxes,Bot,ChartNoAxesCombined,LogOut,Play,Pause,RotateCcw,Maximize2,ArrowUpRight,CheckCheck,Clock3,CodeXml,Sparkles} from 'lucide-react'
 import {Account,request} from './account'
 import {Floor} from './floor'
 import {duration,shift,startTick,type Layout} from './shift'
@@ -13,18 +13,18 @@ import './theme.css'
 import './polish.css'
 
 const client=new QueryClient()
-const views={'Overview':LayoutDashboard,'Warehouse floor':Map,'Orders':Package,'Inventory':Boxes,'Robot fleet':Bot,'Analytics':ChartNoAxesCombined,'Saved operations':Warehouse}
+const views={'Overview':LayoutDashboard,'Warehouse floor':Map,'Orders':Package,'Inventory':Boxes,'Robot fleet':Bot,'Analytics':ChartNoAxesCombined}
 type View=keyof typeof views
 function Workspace({account,email,exit}:{account:number,email:string,exit:()=>void}){
- const [tool,setTool]=useState('AI assistant')
- const [page,setPage]=useState<View>('Overview')
+ const [tool,setTool]=useState('Overview')
+ const [page,setPage]=useState<View|'Saved operations'>('Saved operations')
  const [tick,time]=useState(startTick)
  const [running,run]=useState(false)
  const [speed,setSpeed]=useState(1)
  const [selected,pick]=useState('R01')
  const [query,search]=useState('')
  const [filter,limit]=useState('All')
- const {data,isError,refetch}=useQuery<Layout>({queryKey:['floor'],queryFn:async()=>{
+ const {data,isError,refetch}=useQuery<Layout>({queryKey:['floor'],enabled:page!=='Saved operations',queryFn:async()=>{
    const response=await request('/api/v1/warehouses/preview')
    if(!response.ok)throw Error()
    return response.json()
@@ -36,8 +36,9 @@ function Workspace({account,email,exit}:{account:number,email:string,exit:()=>vo
    return ()=>clearInterval(id)
  },[playing,speed])
  function openTool(name:string){setTool(name);go('Saved operations')}
- function go(p:View,f='All'){if(p==='Saved operations')run(false);setPage(p);limit(f);search('');window.scrollTo(0,0)}
+ function go(p:View|'Saved operations',f='All'){if(p==='Saved operations')run(false);setPage(p);limit(f);search('');window.scrollTo(0,0)}
  function locate(id:string){pick(id);go('Warehouse floor')}
+ function renderDemo(){
  if(isError)return <button onClick={()=>refetch()}>Floor unavailable. Retry</button>
  if(!data)return <p>Loading warehouse…</p>
  const s=shift(data,tick)
@@ -54,19 +55,15 @@ function Workspace({account,email,exit}:{account:number,email:string,exit:()=>vo
  const orders=s.orders.filter(o=>match([o.id,o.product,o.robot,o.shelf,o.station].join(' '))&&(filter==='All'||(filter==='Open'?o.status!=='Completed':filter===o.status)))
  const stock=s.inventory.filter(c=>match(c.id+' '+c.product)&&(filter==='All'||c.units<=10))
  const clock=(t:number)=>'08:'+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
- return <div className="wp">
-  <aside><div className="brand"><Warehouse/>WarehousePilot</div>
-   <small>SAMPLE SHIFT</small>
-   <nav aria-label="Workspace">{(Object.keys(views) as View[]).map(p=>{const Icon=views[p];return <button className={p==='Saved operations'?'savedLink':undefined} key={p} aria-current={page===p?'page':undefined} onClick={()=>go(p)}><Icon/>{p}</button>})}</nav>
-   <select className="mobilePages" aria-label="Workspace page" value={page} onChange={e=>go(e.target.value as View)}>{(Object.keys(views) as View[]).map(p=><option key={p}>{p}</option>)}</select>
-   <a href="/docs" target="_blank" rel="noreferrer"><CodeXml/>API docs <ArrowUpRight/></a>
-   <div className="profile"><ThemeSwitch/><span>{email[0].toUpperCase()}</span><div title={email}>{email}</div><button title="Sign out" aria-label="Sign out" onClick={exit}><LogOut/></button></div>
-  </aside>
-  <main>
-   {page==='Saved operations'?<Operations account={account} email={email} tool={tool} setTool={setTool}/>:<>
+ return <>
    <div className="bar"><b><Warehouse/>{data.name}</b><span>Sample shift · Unsaved</span></div>
    <div className="content">
-    <div className="heading"><div><h1>{page}</h1>{home&&<p>Run a sample shift or open a saved warehouse.</p>}</div>
+    <div className="controls demoNav"><label htmlFor="demo-view">Demo view</label>
+     <select id="demo-view" value={page} onChange={e=>go(e.target.value as View)}>
+      {(Object.keys(views) as View[]).map(view=><option key={view}>{view}</option>)}
+     </select>
+    </div>
+    <div className="heading"><div><h1>{home?'Three-robot demo':page}</h1>{home&&<p>Play a sample shift with three robots and 54 orders.</p>}</div>
      <div className="controls">
       <b><Clock3/>{clock(tick)}</b>
       <select aria-label="Playback speed" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[1,2,5].map(n=><option key={n} value={n}>{n}×</option>)}</select>
@@ -110,7 +107,29 @@ function Workspace({account,email,exit}:{account:number,email:string,exit:()=>vo
     </section>}
     </div>
    </div>
-   </>}
+   </>
+ }
+ return <div className="wp">
+  <aside><div className="brand"><Warehouse/>WarehousePilot</div>
+   <small>WORKSPACE</small>
+   <nav aria-label="Workspace">
+    <button aria-current={page==='Saved operations'&&tool!=='AI assistant'?'page':undefined} onClick={()=>openTool('Overview')}><Warehouse/>Saved operations</button>
+    <button aria-current={page==='Saved operations'&&tool==='AI assistant'?'page':undefined} onClick={()=>openTool('AI assistant')}><Sparkles/>AI assistant</button>
+    <button aria-current={page!=='Saved operations'?'page':undefined} onClick={()=>go('Overview')}><Play/>Three-robot demo</button>
+   </nav>
+   <select className="mobilePages" aria-label="Workspace page"
+    value={page==='Saved operations'?(tool==='AI assistant'?'AI assistant':'Saved operations'):'Three-robot demo'}
+    onChange={e=>{if(e.target.value==='Three-robot demo')go('Overview');else openTool(e.target.value==='AI assistant'?'AI assistant':'Overview')}}>
+    <option>Saved operations</option><option>AI assistant</option><option>Three-robot demo</option>
+   </select>
+   <a href="/docs" target="_blank" rel="noreferrer"><CodeXml/>API docs <ArrowUpRight/></a>
+   <div className="profile"><ThemeSwitch/><span>{email[0].toUpperCase()}</span><div title={email}>{email}</div><button title="Sign out" aria-label="Sign out" onClick={exit}><LogOut/></button></div>
+  </aside>
+  <main>
+   <div hidden={page!=='Saved operations'}>
+    <Operations account={account} email={email} tool={tool} setTool={setTool} openDemo={()=>go('Overview')}/>
+   </div>
+   {page!=='Saved operations'&&renderDemo()}
   </main>
  </div>
 }

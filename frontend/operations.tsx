@@ -21,10 +21,17 @@ async function api<T>(path:string,init?:RequestInit):Promise<T>{
  if(!response.ok)throw Error(data.detail||'Request failed.')
  return data
 }
-const tools=['AI assistant','Digital twin','Forecasts','Simulator','Live shift','Jobs','Floor editor','Stock','Orders','Robots','Setup']
-export function Operations({account,email,tool,setTool}:{account:number,email:string,tool:string,setTool:(name:string)=>void}){
+const tools=['Overview','AI assistant','Digital twin','Forecasts','Simulator','Live shift','Jobs','Floor editor','Stock','Orders','Robots','Setup']
+export function Operations({account,email,tool,setTool,openDemo}:{account:number,email:string,tool:string,setTool:(name:string)=>void,openDemo:()=>void}){
  const cache=useQueryClient()
- const [selected,select]=useState(0)
+ const selectionKey='warehousepilot-warehouse-'+account
+ const [selected,setSelected]=useState(()=>{
+   try{return Number(localStorage.getItem(selectionKey))||0}catch{return 0}
+ })
+ function select(id:number){
+   setSelected(id)
+   try{localStorage.setItem(selectionKey,String(id))}catch{}
+ }
  const [message,notify]=useState('')
  const sites=useQuery({queryKey:['sites'],queryFn:()=>api<Facility[]>('')})
  const site=sites.data?.find(w=>w.id===selected)??sites.data?.[0]
@@ -48,6 +55,7 @@ export function Operations({account,email,tool,setTool}:{account:number,email:st
      if(!path||path==='/generate'){
        await cache.invalidateQueries({queryKey:['sites']})
        select(row.id)
+       if(tool==='Setup')setTool('Overview')
      }else await cache.invalidateQueries({queryKey:['records',id]})
      if(path.includes('/members'))await cache.invalidateQueries({queryKey:['members',id]})
      notify('Saved.')
@@ -67,7 +75,7 @@ export function Operations({account,email,tool,setTool}:{account:number,email:st
  const qty={required:true,type:'number',name:'quantity',min:1,max:1000000,defaultValue:1,'aria-label':'Quantity'}
  const active=id?tool:'Setup'
  return <div className="content ops">
-  <div className="heading"><h1>Saved operations</h1><span role="status">{message}</span></div>
+  <div className="heading"><h1>{active==='Overview'&&site?site.name:tool==='AI assistant'?'AI assistant':'Saved operations'}</h1><span role="status">{message}</span></div>
   <fieldset disabled={change.isPending}>
    <div className="siteStrip">
     {id&&<select aria-label="Current warehouse" value={id} onChange={e=>{select(+e.target.value);notify('')}}>
@@ -79,7 +87,12 @@ export function Operations({account,email,tool,setTool}:{account:number,email:st
     {tools.map(name=><button type="button" key={name} aria-pressed={name===active} onClick={()=>setTool(name)}>{name}</button>)}
     <select value={active} aria-label="Warehouse tool" onChange={e=>setTool(e.target.value)}>{tools.map(name=><option key={name}>{name}</option>)}</select>
    </div>}
-   <div hidden={active!=='Setup'}>
+   {!id&&sites.isSuccess&&<section className="welcome24">
+    <h2>{tool==='AI assistant'?'Choose a warehouse to use the AI assistant':'Set up your first warehouse'}</h2>
+    <p>Generate sample data to try the tools right away, or create an empty warehouse using the form below.</p>
+    <button type="button" onClick={openDemo}>Explore the three-robot demo</button>
+   </section>}
+   <div hidden={active!=='Setup'||(!id&&!sites.isSuccess)}>
    <section><h2>Sample warehouse</h2>
     <p>Creates a separate 16 by 12 floor with 30 products, 5 robots and reserved orders. Save any open floor edits before switching.</p>
     <form onSubmit={submit('/generate')}>
@@ -120,6 +133,16 @@ export function Operations({account,email,tool,setTool}:{account:number,email:st
     </div>)}
    </section>}
    {records.data&&!records.isError&&<div key={id}>
+    <div hidden={active!=='Overview'}>
+     <div className="metrics">
+      <button type="button" onClick={()=>setTool('Stock')}><span>Available units</span><strong>{items.reduce((total,item)=>total+item.available,0).toLocaleString()}</strong><small>{items.length} products</small></button>
+      <button type="button" onClick={()=>setTool('Orders')}><span>Reserved orders</span><strong>{orders.filter(order=>order.status==='reserved').length}</strong><small>{orders.length} total orders</small></button>
+      <button type="button" onClick={()=>setTool('Robots')}><span>Saved robots</span><strong>{bots.length}</strong><small>{bots.filter(robot=>robot.status==='maintenance').length} in maintenance</small></button>
+     </div>
+     <section><h2>Plan your next shift</h2><div className="filters">
+      {['AI assistant','Digital twin','Forecasts','Floor editor'].map(name=><button type="button" key={name} onClick={()=>setTool(name)}>{name}</button>)}
+     </div></section>
+    </div>
     <div hidden={active!=='AI assistant'}><Assistant site={base}/></div>
     <div hidden={active!=='Digital twin'}><Twin site={base}/></div>
     <div hidden={active!=='Forecasts'}><Predictions id={Number(id)} revision={records.dataUpdatedAt}/></div>

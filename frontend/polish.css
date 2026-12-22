@@ -97,3 +97,6 @@
  .wp .ops .sim[aria-label="AI assistant"] form button{width:100%;justify-content:center}
  .wp .ops .sim[aria-label="AI assistant"] form input{margin:4px 0}
 }
+.wp .demoNav{margin-bottom:16px}
+.wp .ops .metrics button{color:var(--ink);background:var(--card)}
+.wp .ops .metrics button strong{color:var(--ink)}

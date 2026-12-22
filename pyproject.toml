@@ -1,6 +1,6 @@
 [project]
 name = "warehousepilot"
-version = "0.24.0"
+version = "0.24.5"
 requires-python = ">=3.11,<3.14"
 dependencies = [
   "prometheus-client==0.27.0",

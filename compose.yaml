@@ -1,6 +1,6 @@
 name: warehousepilot
 x-app: &app
-  image: warehousepilot:0.24.0
+  image: warehousepilot:0.24.5
   pull_policy: never
   init: true
   restart: unless-stopped
