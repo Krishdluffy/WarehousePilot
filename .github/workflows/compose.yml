@@ -98,12 +98,13 @@ jobs:
         working-directory: release
         run: |
           python - <<'PY'
-          import json, time, tomllib, urllib.request
+          import json, time, tomllib, httpx
           from pathlib import Path
           version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
           def fetch(path):
-              with urllib.request.urlopen("https://warehousepilot.fastapicloud.dev"+path, timeout=15) as r:
-                  return r.read()
+              response = httpx.get("https://warehousepilot.fastapicloud.dev"+path, timeout=15)
+              print(path, response.status_code, len(response.content), flush=True)
+              return response.raise_for_status().content
           for attempt in range(18):
               try:
                   if (json.loads(fetch("/openapi.json"))["info"]["version"] == version
@@ -111,7 +112,7 @@ jobs:
                           and fetch("/") == Path("index.html").read_bytes()):
                       print("Verified production", version)
                       break
-              except (OSError, ValueError, KeyError):
+              except (httpx.HTTPError, OSError, ValueError, KeyError):
                   pass
               time.sleep(5)
           else:
