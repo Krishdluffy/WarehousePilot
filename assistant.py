@@ -3,9 +3,9 @@ import os
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Callable, Literal, TypedDict
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, HTTPException
 from langgraph.graph import StateGraph, START, END
 from pydantic import Field
 
@@ -94,6 +94,7 @@ class State(TypedDict, total=False):
     body: Question
     site: int
     db: object
+    check_optimizer: Callable[[], int]
     outlook: dict
     plan: Plan
     mode: str
@@ -213,6 +214,9 @@ def recommend(state):
 
 
 def optimize_shift(state):
+    wait = state["check_optimizer"]()
+    if wait:
+        raise HTTPException(429, f"Retry in {wait}s.", headers={"Retry-After":str(wait)})
     source, digest = capture(state["site"], state["db"])
     goal = "lean" if state["plan"].task == "lean" else "fastest"
     report = search(source, Search(snapshot=digest, goal=goal))
@@ -258,6 +262,8 @@ workflow = build_graph()
 def ask(site: Site, body: Question, db: DB, request: Request):
     if body.gemini:
         throttle(request)
-    result = workflow.invoke(dict(site=site, body=body, db=db))
+    host = request.client.host if request.client else "local"
+    result = workflow.invoke(dict(site=site, body=body, db=db,
+                                  check_optimizer=lambda: request.app.state.limits.check(host, "optimizer")))
     record_answer(body.gemini, result["mode"])
     return {key: result[key] for key in ("mode", "lines", "trace")}

@@ -1,8 +1,6 @@
 import os
 import secrets
 import time
-from collections import deque
-from threading import Lock
 from typing import Annotated
 
 import jwt
@@ -23,8 +21,6 @@ if len(key) < 32:
     raise RuntimeError("JWT_SECRET must contain at least 32 characters")
 cookie = "warehouse_stack" if os.getenv("WP_STACK_PASSWORD") else "warehouse_session"
 ttl = 3600
-attempts = deque()
-lock = Lock()
 
 
 class Credentials(BaseModel):
@@ -46,14 +42,11 @@ Store = Annotated[Session, Depends(session)]
 
 
 def throttle(request: Request):
-    now = time.monotonic()
     host = request.client.host if request.client else "local"
-    with lock:
-        while attempts and attempts[0][0] < now - 60:
-            attempts.popleft()
-        if sum(ip == host for _, ip in attempts) >= 15:
-            raise HTTPException(429, "Please wait one minute before trying again.")
-        attempts.append((now, host))
+    category = "gemini" if request.url.path.endswith("/ask") else "jobs" if request.url.path.endswith("/jobs") else "samples"
+    wait = request.app.state.limits.check(host, category)
+    if wait:
+        raise HTTPException(429, f"Retry in {wait}s.", headers={"Retry-After": str(wait)})
 
 
 def current(request: Request, db: Store):
@@ -88,7 +81,7 @@ def sign_in(db, user, response, request):
     return profile(user)
 
 
-@router.post("/register", status_code=201, dependencies=[Depends(throttle)])
+@router.post("/register", status_code=201)
 def register(data: Registration, request: Request, response: Response, db: Store):
     role = "member"
     user = User(email=data.email.lower(), password_hash=hasher.hash(data.password.get_secret_value()), role=role)
@@ -101,7 +94,7 @@ def register(data: Registration, request: Request, response: Response, db: Store
         raise HTTPException(409, "Email already registered.")
 
 
-@router.post("/login", dependencies=[Depends(throttle)])
+@router.post("/login")
 def login(data: Credentials, request: Request, response: Response, db: Store):
     user = db.scalar(select(User).where(User.email == data.email.lower()))
     try:

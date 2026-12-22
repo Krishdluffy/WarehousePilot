@@ -1,4 +1,3 @@
-from collections import deque
 from pathlib import Path
 import tempfile
 from unittest import TestCase
@@ -9,7 +8,7 @@ import main
 
 class JobTest(TestCase):
     def test_queue(self):
-        with patch('auth.attempts', deque()), tempfile.TemporaryDirectory() as tmp, patch.object(main,'folder',Path(tmp)), TestClient(main.app) as c:
+        with tempfile.TemporaryDirectory() as tmp, patch.object(main,'folder',Path(tmp)), TestClient(main.app) as c:
             with patch.dict('os.environ',WAREHOUSE_AMQP_URL='memory://'):
                 import worker
             root='/api/v1/warehouses'

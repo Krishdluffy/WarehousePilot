@@ -210,3 +210,16 @@ The WarehousePilot CI/CD workflow checks pull requests targeting warehousepilot 
 Successful pushes to warehousepilot automatically publish the tested frontend and selected backend sources to the existing FastAPI Cloud app. The production environment is restricted to that branch. Its FASTAPI_CLOUD_TOKEN secret must be renewed before expiration. Deployment runs are serialized and check the branch head before publishing. The release job checks the live API version, database health and exact dashboard bytes. A failed verification requires investigation and does not automatically roll back. Revert the offending commit on warehousepilot to rebuild and release the prior code.
 
 For a manual run select Actions → WarehousePilot CI/CD → Run workflow. Leave release unchecked for testing only. Only the current warehousepilot head can be released. Cloud deployment does not start the Compose services or migrate the live database.
+
+## Step 23 — Security and performance
+
+The ASGI guard caps write bodies at 256 KiB and applies rolling 60-second limits using the client address supplied by the server. Configure trusted proxy addresses at the hosting layer. The application does not parse arbitrary forwarding headers. Each API process has its own bounded in-memory buckets. Restarts reset them, replicas multiply effective capacity and users behind a shared IP share limits.
+
+- 360 HTTP API requests overall per client, including narrower budgets.
+- 15 combined login and registration requests. Separate limits of 15 for sample generation, job submission and Gemini requests.
+- 30 combined simulations, assistant requests and twin comparisons, 60 prediction requests and 8 optimizer requests including those routed through LangGraph.
+- 30 WebSocket connection attempts. HTTP throttling returns 429 and Retry-After. A rejected socket is closed before acceptance.
+
+Responses include framing, content type, referrer, permissions and cache controls. HTTPS responses include HSTS. The CSP restricts framing, objects and base URLs. Gzip applies to eligible responses from 2 KiB. Forecast caching retains at most 64 model results for warehouses of up to 150 products. Keys include site, SKUs, reservations and horizon. Authorization and available stock are read on every request.
+
+Run python load_check.py for a fixed six-client, 120-request ASGI read benchmark against temporary SQLite. It runs during the Linux build and fails on unexpected status codes. It excludes Internet latency, PostgreSQL, live traffic, external AI and production capacity testing. Latencies are diagnostic and vary by runner. The workflow deploys only after tests pass.

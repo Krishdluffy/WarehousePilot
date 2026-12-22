@@ -46,7 +46,7 @@ jobs:
         run: |
           mkdir release
           docker compose --env-file .env.compose cp api:/app/index.html release/index.html
-          cp pyproject.toml allocation.py assistant.py auth.py cooperative.py jobs.py live.py main.py migrate.py models.py navigation.py observability.py operations.py predictions.py recovery.py samples.py simulation.py start_worker.py storage.py twin.py warehouse.py worker.py release/
+          cp pyproject.toml allocation.py assistant.py auth.py cooperative.py jobs.py live.py main.py migrate.py models.py navigation.py observability.py operations.py predictions.py recovery.py safeguards.py samples.py simulation.py start_worker.py storage.py twin.py warehouse.py worker.py release/
           test -s release/index.html
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.ref == 'refs/heads/warehousepilot' && github.event_name != 'pull_request'

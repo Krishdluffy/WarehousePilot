@@ -1,4 +1,3 @@
-from collections import deque
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -11,7 +10,7 @@ import main
 class TwinTest(TestCase):
     def test_compare(self):
         with TemporaryDirectory() as tmp, patch.object(main, "folder", Path(tmp)), \
-                patch("auth.attempts", deque()), TestClient(main.app) as c:
+                TestClient(main.app) as c:
             def register(name):
                 c.post("/api/v1/auth/register", json=dict(
                     email=name+"@example.com", password="testing-password")).raise_for_status()

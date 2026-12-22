@@ -1,4 +1,3 @@
-from collections import deque
 import json
 import os
 from pathlib import Path
@@ -16,7 +15,7 @@ class MonitoringTest(TestCase):
         token = "test-only-" * 5
         headers = {"Authorization": "Bearer " + token}
         with TemporaryDirectory() as tmp, patch.object(main, "folder", Path(tmp)), \
-                patch("auth.attempts", deque()), patch.dict(os.environ, WP_METRICS_TOKEN=""), \
+                patch.dict(os.environ, WP_METRICS_TOKEN=""), \
                 TestClient(main.app) as c:
             self.assertEqual(c.get("/metrics").status_code, 404)
             os.environ["WP_METRICS_TOKEN"] = token

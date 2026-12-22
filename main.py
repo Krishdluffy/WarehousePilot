@@ -7,6 +7,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import create_engine, text
 from storage import database_url
+from safeguards import Guard, Limits
+from starlette.middleware.gzip import GZipMiddleware
 from observability import Observe, metrics
 from assistant import router as assistant_router
 from predictions import router as predictions_router
@@ -25,6 +27,7 @@ folder = Path(__file__).resolve().parent
 
 @asynccontextmanager
 async def lifespan(app):
+    app.state.limits = Limits()
     url = database_url(folder)
     engine = create_engine(url, hide_parameters=True, pool_pre_ping=True)
     try:
@@ -40,7 +43,7 @@ async def lifespan(app):
         engine.dispose()
 
 
-app = FastAPI(title="WarehousePilot", version="0.22.0", lifespan=lifespan)
+app = FastAPI(title="WarehousePilot", version="0.23.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(warehouse_router)
 app.include_router(operations_router)
@@ -65,11 +68,11 @@ async def protect(request: Request, call_next):
         allowed = os.getenv("APP_ORIGIN", "http://127.0.0.1:8020,http://localhost:8020,http://localhost:5173,http://127.0.0.1:5173").split(",")
         if (origin and origin not in allowed) or request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail":"Invalid origin"}, status_code=403)
-    response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
-    return response
+    return await call_next(request)
 
 
+app.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=4)
+app.add_middleware(Guard)
 app.add_middleware(Observe)
 app.add_api_route("/metrics", metrics, methods=["GET"], include_in_schema=False)
 

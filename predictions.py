@@ -14,10 +14,10 @@ def stream(label):
     return np.random.default_rng(int.from_bytes(sha256(label.encode()).digest()[:8], "big"))
 
 
-def history(product):
-    rng = stream("sku:" + product.sku)
+def history(sku, reserved):
+    rng = stream("sku:" + sku)
     # Open reservations inform the scenario intensity, not an observed daily rate.
-    rate = rng.uniform(.8, 3) + min(product.reserved, 50) / 4
+    rate = rng.uniform(.8, 3) + min(reserved, 50) / 4
     days = np.arange(84)
     season = np.array([1.3, 1.15, 1, 1, 1.35, .65, .45])[days % 7]
     return rng.poisson(rate * season * (1 + days * rng.uniform(-.003, .006)))
@@ -81,13 +81,10 @@ def predictions(site: Site, db: DB, days: int = Query(7, ge=1, le=14)):
     result = dict(synthetic=True, days=days, items=[], daily=[], **fleet_outlook(robots(site, db)))
     if not products:
         return result
-    y = np.array([history(p) for p in products])
-    train, test = y[:, :-14], y[:, -14:]
-    validation = predict(train, 14)
-    forecast = predict(y, days)
-    result.update(mae=round(float(np.abs(validation-test).mean()), 2),
-                  baseline_mae=round(float(np.abs(np.tile(train[:, -7:], 2)-test).mean()), 2),
-                  daily=forecast.sum(0).round(1).tolist())
+    inputs = tuple((p.sku, p.reserved) for p in products)
+    compute = demand_model if len(inputs) <= 150 else demand_model.__wrapped__
+    forecast, scores = compute(site, inputs, days)
+    result.update(scores)
     for p, row in zip(products, forecast):
         depleted = np.flatnonzero(row.cumsum() >= p.available)
         day = 0 if not p.available else int(depleted[0]+1) if depleted.size else None
@@ -97,3 +94,14 @@ def predictions(site: Site, db: DB, days: int = Query(7, ge=1, le=14)):
     result["items"].sort(key=lambda r: (r["depletion"] if r["depletion"] is not None else 99,
                                         -r["shortage"], r["sku"]))
     return result
+
+
+@lru_cache(maxsize=64)
+def demand_model(site, inputs, days):
+    y = np.array([history(sku, reserved) for sku, reserved in inputs])
+    train, test = y[:, :-14], y[:, -14:]
+    validation = predict(train, 14)
+    forecast = predict(y, days)
+    return forecast, dict(mae=round(float(np.abs(validation-test).mean()), 2),
+                  baseline_mae=round(float(np.abs(np.tile(train[:, -7:], 2)-test).mean()), 2),
+                  daily=forecast.sum(0).round(1).tolist())

@@ -1,4 +1,3 @@
-from collections import deque
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -12,7 +11,7 @@ from assistant import Plan
 class AssistantTest(TestCase):
     def test_scoped_tools(self):
         with TemporaryDirectory() as tmp, patch.object(main, "folder", Path(tmp)), \
-                patch("auth.attempts", deque()), TestClient(main.app) as c, \
+                TestClient(main.app) as c, \
                 patch("assistant.gemini_plan") as planner:
             def register(name):
                 c.post("/api/v1/auth/register", json=dict(
@@ -58,7 +57,7 @@ class AssistantTest(TestCase):
 
     def test_decision_support(self):
         with TemporaryDirectory() as tmp, patch.object(main, "folder", Path(tmp)), \
-                patch("auth.attempts", deque()), TestClient(main.app) as c:
+                TestClient(main.app) as c:
             c.post("/api/v1/auth/register", json=dict(
                 email="advisor@example.com", password="testing-password")).raise_for_status()
             root = "/api/v1/warehouses"

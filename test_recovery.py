@@ -1,5 +1,4 @@
-﻿from collections import deque
-from pathlib import Path
+﻿from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
@@ -10,7 +9,7 @@ import main
 
 class RecoveryTest(TestCase):
     def test_disruptions(self):
-        with TemporaryDirectory() as tmp, patch.object(main,'folder',Path(tmp)), patch('auth.attempts',deque()), TestClient(main.app) as c:
+        with TemporaryDirectory() as tmp, patch.object(main,'folder',Path(tmp)), TestClient(main.app) as c:
             c.post('/api/v1/auth/register',json=dict(email='scenario@example.com',password='testing-password')).raise_for_status()
             root='/api/v1/warehouses'
             site=root+'/'+str(c.post(root+'/generate',json={}).json()['id'])
